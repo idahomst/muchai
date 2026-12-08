@@ -4,6 +4,7 @@
 
 <script lang="ts" generics="T">
   import { untrack } from "svelte";
+  import { portal, placeBelow } from "../popover";
   import type { Snippet } from "svelte";
 
   // A filterable popover list, and nothing else. It never imports a domain
@@ -57,17 +58,8 @@
 
   const filtered = $derived(items.filter((i) => match(i, query.trim().toLowerCase())));
 
-  // Move the popover to the end of <body> so it is a top-level layer, then drop
-  // it on teardown. Scoped styles still apply — the node keeps its Svelte
-  // scoping attribute and the stylesheet lives in <head>. Same approach as
-  // InfoHint, and mandatory for the same two reasons: `.controls` is
-  // `overflow:hidden` so an absolutely positioned 560px popover would be
-  // clipped to the 340px column, and any ancestor with `opacity < 1` creates a
-  // stacking context that would capture a `position:fixed` descendant.
-  function portal(node: HTMLElement) {
-    document.body.appendChild(node);
-    return { destroy() { node.remove(); } };
-  }
+  // Portalled to <body> (see popover.ts): `.controls`-style ancestors with
+  // overflow:hidden or opacity < 1 would otherwise clip or capture it.
 
   const MAX_W = 560;
   const MARGIN = 16;
@@ -75,18 +67,10 @@
 
   function place() {
     if (!anchor) return;
-    const r = anchor.getBoundingClientRect();
     w = Math.min(MAX_W, window.innerWidth - MARGIN * 2);
-    let left = r.left;
-    if (left + w + MARGIN > window.innerWidth) left = window.innerWidth - w - MARGIN;
-    x = Math.max(MARGIN, left);
-    // Open below the anchor; flip above only if there is no room below and
-    // there is room above — otherwise a short viewport would push it off the
-    // top instead of the bottom.
     const h = boxEl?.offsetHeight ?? 0;
-    const below = r.bottom + GAP;
-    const above = r.top - h - GAP;
-    y = h > 0 && below + h + MARGIN > window.innerHeight && above > MARGIN ? above : below;
+    ({ x, y } = placeBelow(anchor.getBoundingClientRect(), { w, h },
+      { w: window.innerWidth, h: window.innerHeight }, GAP, MARGIN));
   }
 
   // Re-measure whenever the height can have changed: at mount (boxEl lands
