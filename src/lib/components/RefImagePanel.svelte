@@ -5,7 +5,12 @@
   import { pickRefImage, pickRefImageDialog, imageSrc } from "../api";
   import type { RefImageInfo } from "../types";
   import { HELP } from "../helpText";
-  import InfoHint from "./InfoHint.svelte";
+  import ChipPopover from "./ChipPopover.svelte";
+
+  // The picture slot at the left of the composer: "Picture 1" once a picture
+  // is attached, a "+" slot before that. Drop handling is window-wide (the
+  // webview event below), so the composer only reports drag state upward.
+  let { ondragstate }: { ondragstate?: (over: boolean) => void } = $props();
 
   let refs = $state<string[]>([]);
   request.subscribe((r) => (refs = r.ref_images));
@@ -19,7 +24,9 @@
   // every image at startup.
   let info = $state<RefImageInfo | null>(null);
   let error = $state<string | null>(null);
-  let note = $state<string | null>(null);
+  // Picture menu (Replace / Remove) anchored to the thumbnail.
+  let menuOpen = $state(false);
+  let picAnchor = $state<HTMLElement>();
   let dragOver = $state(false);
   let busy = $state(false);
 
@@ -42,7 +49,7 @@
       info = got;
       // The suggested size is applied, not merely offered: a mismatched aspect
       // ratio is the single most common way an edit comes back stretched, and
-      // the note below makes the change visible rather than silent.
+      // the size chip's 🖼 marker and note make the change visible.
       request.update((r) => ({
         ...r,
         ref_images: [got.path],
@@ -50,7 +57,6 @@
         height: got.suggested_height,
       }));
       refSuggestedSize.set({ path: got.path, width: got.suggested_width, height: got.suggested_height });
-      note = `Size matched to your image — ${got.suggested_width}×${got.suggested_height}`;
     } catch (e) {
       error = String(e);
     } finally {
@@ -68,8 +74,8 @@
     request.update((r) => ({ ...r, ref_images: [] }));
     refSuggestedSize.set(null);
     info = null;
-    note = null;
     error = null;
+    menuOpen = false;
   }
 
   // Tauri delivers native file drops as a webview event, not as a DOM drop —
@@ -99,96 +105,76 @@
       un?.();
     };
   });
+
+  $effect(() => { ondragstate?.(dragOver); });
 </script>
 
 {#if canEdit}
-  <div class="head">
-    <p class="section">Image to edit</p>
-    <InfoHint text={HELP.refImage} label="About the image to edit" />
+  <div class="pics">
     {#if current}
-      <button class="clear" type="button" onclick={clear}>Clear</button>
+      <button class="slot pic" type="button" bind:this={picAnchor}
+        aria-haspopup="dialog" aria-expanded={menuOpen}
+        title="Picture 1 — {filename}" onclick={() => (menuOpen = !menuOpen)}>
+        <img class="thumb" src={imageSrc(current)} alt="Reference 1" />
+        <span class="cap">Picture 1</span>
+      </button>
+    {:else}
+      <button class="slot add" class:over={dragOver} type="button" onclick={choose} disabled={busy}
+        title="Add a picture to edit (or drop one on the window)" aria-label="Add a picture to edit">
+        <span class="plus" aria-hidden="true">＋</span>
+        <span class="cap">Picture</span>
+      </button>
+    {/if}
+    {#if error}
+      <div class="err" role="alert">
+        <span>{error}</span>
+        <button class="err-x" aria-label="Dismiss" onclick={() => (error = null)}>✕</button>
+      </div>
     {/if}
   </div>
 
-  {#if current}
-    <div class="picked">
-      <img class="thumb" src={imageSrc(current)} alt="Reference" />
-      <div class="meta">
-        <span class="name" title={current}>{filename}</span>
-        {#if info}
-          <span class="dims">{info.width}×{info.height}</span>
-        {/if}
-        <button class="change" type="button" onclick={choose} disabled={busy}>Change…</button>
+  {#if menuOpen && current && picAnchor}
+    <ChipPopover anchor={picAnchor} label="Picture 1" onclose={() => (menuOpen = false)}>
+      <div class="pname" title={current}>{filename}</div>
+      {#if info}<div class="dims">{info.width}×{info.height}</div>{/if}
+      <div class="acts">
+        <button class="act" type="button" onclick={() => { menuOpen = false; void choose(); }} disabled={busy}>Replace…</button>
+        <button class="act danger" type="button" onclick={clear}>Remove</button>
       </div>
-    </div>
-  {:else}
-    <!-- Not a DOM drop target: the drop is handled by the webview event above,
-         so this only needs to look like one and offer the picker. -->
-    <div class="drop" class:over={dragOver}>
-      <p>Drop an image here</p>
-      <button class="choose" type="button" onclick={choose} disabled={busy}>Choose a file…</button>
-    </div>
-  {/if}
-
-  {#if note}
-    <div class="notice" role="status">
-      <span>{note}</span>
-      <button class="notice-x" aria-label="Dismiss" onclick={() => (note = null)}>✕</button>
-    </div>
-  {/if}
-  {#if error}
-    <div class="notice err" role="alert">
-      <span>{error}</span>
-      <button class="notice-x" aria-label="Dismiss" onclick={() => (error = null)}>✕</button>
-    </div>
+      <p class="help">{HELP.refImage}</p>
+    </ChipPopover>
   {/if}
 {/if}
 
 <style>
-  .head { display:flex; align-items:center; margin-bottom:12px; }
-  .section { font-size:10.5px; letter-spacing:.05em; text-transform:uppercase;
-    font-weight:600; color:var(--text-muted); margin:0; cursor:default; }
-  .clear { margin-left:auto; font:inherit; font-size:10.5px; font-weight:550;
-    color:var(--text-muted); cursor:pointer; padding:2px 6px; border-radius:5px;
-    background:transparent; border:none; }
-  .clear:hover { background:var(--card-hover); color:var(--text); }
+  .pics { flex:0 0 auto; display:flex; flex-direction:column; gap:6px; max-width:170px; }
+  .slot { width:72px; height:72px; position:relative; padding:0; cursor:pointer; overflow:hidden;
+    border-radius:var(--radius-sm); font:inherit; color:var(--text-muted); background:var(--card); }
+  .slot.add { border:1px dashed var(--border-strong); display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:2px; }
+  .slot.add:hover:not(:disabled) { background:var(--card-hover); color:var(--text); }
+  .slot.add.over { border-color:var(--accent); background:var(--accent-soft); color:var(--text); }
+  .slot.add:disabled { opacity:.5; cursor:default; }
+  .plus { font-size:18px; line-height:1; }
+  .slot.pic { border:1px solid var(--border-strong); }
+  .slot.pic:hover, .slot.pic[aria-expanded="true"] { border-color:var(--accent); }
+  .thumb { width:100%; height:100%; object-fit:cover; display:block; }
+  .cap { font-size:10.5px; font-weight:600; }
+  /* Caption over the picture, on the image scrim: fixed white, never themed. */
+  .slot.pic .cap { position:absolute; left:0; right:0; bottom:0; padding:2px 0; text-align:center;
+    background:var(--overlay); color:var(--on-overlay); }
+  .err { display:flex; align-items:flex-start; gap:6px; padding:6px 8px; border-radius:var(--radius-sm);
+    font-size:11.5px; line-height:1.35; background:var(--warn-tint); color:var(--warn); }
+  .err span { flex:1; overflow-wrap:anywhere; }
+  .err-x { flex:0 0 auto; border:none; background:transparent; color:inherit; cursor:pointer; font-size:10px; }
 
-  .drop { display:flex; flex-direction:column; align-items:center; gap:8px;
-    padding:18px 12px; border:1px dashed var(--border-strong);
-    border-radius:var(--radius-sm); color:var(--text-muted); font-size:12px; }
-  .drop.over { border-color:var(--accent); background:var(--accent-soft); }
-  .drop p { margin:0; }
-  .choose { font:inherit; font-size:12px; padding:5px 10px; cursor:pointer;
-    border-radius:var(--radius-sm); border:1px solid var(--border);
-    background:var(--card); color:var(--text); }
-  .choose:hover:not(:disabled) { background:var(--card-hover); }
-  .choose:disabled { opacity:.5; cursor:default; }
-
-  .picked { display:flex; gap:10px; align-items:flex-start; }
-  .thumb { width:72px; height:72px; object-fit:cover; flex:0 0 auto;
-    border-radius:var(--radius-sm); border:1px solid var(--border);
-    background:var(--card); }
-  .meta { display:flex; flex-direction:column; gap:4px; min-width:0; }
-  .name { font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .dims { font-size:11px; color:var(--text-muted); }
-  .change { align-self:flex-start; font:inherit; font-size:11px; padding:3px 8px;
-    cursor:pointer; border-radius:5px; border:1px solid var(--border);
-    background:var(--card); color:var(--text); }
-  .change:hover:not(:disabled) { background:var(--card-hover); }
-  .change:disabled { opacity:.5; cursor:default; }
-
-  .notice { display:flex; align-items:flex-start; gap:8px; margin-top:10px;
-    padding:8px 10px; border-radius:var(--radius-sm); font-size:12px; line-height:1.4;
-    background:var(--card); color:var(--text-muted); }
-  .notice.err { background:var(--warn-tint); color:var(--warn); }
-  .notice span { flex:1; }
-  .notice-x { flex:0 0 auto; width:18px; height:18px; display:grid; place-items:center;
-    border:none; background:transparent; color:inherit; cursor:pointer;
-    font-size:11px; border-radius:4px; }
-
-  /* The panel emits nothing at all for a non-edit model, so its own spacing —
-     not a divider in the parent — is what separates it from the prompt below. */
-  .head { margin-top:0; }
-  .drop, .picked { margin-bottom:16px; }
-  .notice:last-child { margin-bottom:16px; }
+  .pname { font-size:12.5px; font-weight:550; overflow-wrap:anywhere; }
+  .dims { font-size:11.5px; color:var(--text-muted); margin-top:2px; }
+  .acts { display:flex; gap:8px; margin-top:10px; }
+  .act { font:inherit; font-size:12px; padding:5px 10px; cursor:pointer; border-radius:var(--radius-sm);
+    border:1px solid var(--border); background:var(--card); color:var(--text); }
+  .act:hover:not(:disabled) { background:var(--card-hover); }
+  .act.danger { color:var(--danger); }
+  .act:disabled { opacity:.5; cursor:default; }
+  .help { margin:10px 0 0; font-size:12px; line-height:1.45; color:var(--text-muted); max-width:320px; }
 </style>

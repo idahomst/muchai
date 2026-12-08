@@ -139,7 +139,7 @@
   }
 </script>
 
-<div class="preview">
+<div class="preview" data-region="image">
   {#if waiting}
     <!-- Comes before `shown` on purpose: while the pending tile is selected,
          this area must not keep showing the previously-viewed image — the
@@ -196,7 +196,7 @@
      height, so a wide window makes the image push Parameters + gallery off-screen.
      With it, the flex algorithm caps .preview's height and the image's
      max-height:100% resolves against that bound instead of driving it. */
-  .preview { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; position:relative;
+  .preview { flex:1; min-height:180px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; position:relative;
     padding:24px; border-radius:8px;
     background:repeating-conic-gradient(var(--matte-2) 0% 25%, var(--matte) 0% 50%);
     background-size:22px 22px; }

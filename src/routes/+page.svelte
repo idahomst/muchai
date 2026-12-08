@@ -10,11 +10,9 @@
   import DownloadStatus from "$lib/components/DownloadStatus.svelte";
   import EngineInstallStatus from "$lib/components/EngineInstallStatus.svelte";
   import type { LibraryEntry, LoraInfo } from "$lib/types";
-  import RefImagePanel from "$lib/components/RefImagePanel.svelte";
-  import PromptPanel from "$lib/components/PromptPanel.svelte";
   import SettingsChips from "$lib/components/SettingsChips.svelte";
-  import GenerateBar from "$lib/components/GenerateBar.svelte";
   import ImagePreview from "$lib/components/ImagePreview.svelte";
+  import Composer from "$lib/components/Composer.svelte";
   import ParamsPanel from "$lib/components/ParamsPanel.svelte";
   import HistoryStrip from "$lib/components/HistoryStrip.svelte";
   import ResourceMonitor from "$lib/components/ResourceMonitor.svelte";
@@ -152,17 +150,9 @@
     <SettingsChips />
   </TopBar>
   <div class="work">
-  <aside class="controls">
-    <div class="panel-body">
-      <RefImagePanel />
-      <PromptPanel />
-    </div>
-    <div class="panel-foot">
-      <GenerateBar />
-    </div>
-  </aside>
   <section class="stage">
     <ImagePreview onNeedEditModel={() => (showNew = true)} />
+    <Composer />
     <ParamsPanel />
     <HistoryStrip />
   </section>
@@ -223,14 +213,5 @@
 <style>
   .app { display:flex; flex-direction:column; height:calc(100vh - 34px); }
   .work { flex:1 1 auto; min-height:0; display:flex; }
-  .controls { flex:0 0 340px; display:flex; flex-direction:column;
-    border-right:1px solid var(--border); overflow:hidden; }
-  .panel-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:16px;
-    display:flex; flex-direction:column;
-    scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
-
-  .panel-foot { flex:0 0 auto; padding:12px 16px; border-top:1px solid var(--border);
-    background:var(--surface); }
-
-  .stage { flex:1; display:flex; flex-direction:column; padding:1rem; gap:.6rem; min-width:0; }
+  .stage { flex:1; display:flex; flex-direction:column; padding:10px 12px; gap:8px; min-width:0; min-height:0; }
 </style>

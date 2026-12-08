@@ -164,24 +164,8 @@
   });
 </script>
 
-<div class="bar">
-  {#if $genStatus.kind === "running"}
-    <div class="progress"><div class="fill" style="width:{pct}%"></div></div>
-    <span class="step" aria-live="polite">{stepLabel}</span>
-    <button class="cancel" on:click={cancelGeneration}>Cancel</button>
-  {:else}
-    <!-- An engine install holds the same slot a generation claims, and for the
-         whole download. Refusing here says why; the backend's refusal is
-         written for the other holder and would tell the user to press a Cancel
-         that stops nothing. -->
-    <button class="generate" on:click={run} disabled={$engineInstalling}>
-      <span class="bolt" aria-hidden="true">⚡</span>
-      Generate
-      <span class="kbd" aria-hidden="true">Ctrl ↵</span>
-    </button>
-  {/if}
-</div>
-
+<!-- Messages stack above the Generate row, so the button stays put at the
+     composer's bottom-right whatever is reported. -->
 {#if $engineInstalling}
   <div class="cpu-note" role="status">Installing an engine update — generation resumes when it finishes.</div>
 {/if}
@@ -211,9 +195,27 @@
   </div>
 {/if}
 
+<div class="bar">
+  {#if $genStatus.kind === "running"}
+    <div class="progress"><div class="fill" style="width:{pct}%"></div></div>
+    <span class="step" aria-live="polite">{stepLabel}</span>
+    <button class="cancel" on:click={cancelGeneration}>Cancel</button>
+  {:else}
+    <!-- An engine install holds the same slot a generation claims, and for the
+         whole download. Refusing here says why; the backend's refusal is
+         written for the other holder and would tell the user to press a Cancel
+         that stops nothing. -->
+    <button class="generate" on:click={run} disabled={$engineInstalling}>
+      <span class="bolt" aria-hidden="true">⚡</span>
+      Generate
+      <span class="kbd" aria-hidden="true">Ctrl ↵</span>
+    </button>
+  {/if}
+</div>
+
 <style>
-  .bar { display:flex; gap:.5rem; align-items:center; }
-  .generate { flex:1; height:44px; border:none; border-radius:var(--radius); cursor:pointer;
+  .bar { display:flex; gap:.5rem; align-items:center; justify-content:flex-end; min-height:44px; }
+  .generate { flex:0 0 auto; min-width:200px; padding:0 22px; height:44px; border:none; border-radius:var(--radius); cursor:pointer;
     background:var(--accent); color:var(--on-accent); font:inherit; font-size:14px; font-weight:600;
     display:flex; align-items:center; justify-content:center; gap:9px; }
   .generate:hover { background:var(--accent-bright); }
@@ -232,7 +234,7 @@
      internally so it never grows the sticky footer enough to shove Generate
      up over the prompt/settings. overflow-wrap stops long tokens (paths,
      tensor names) forcing horizontal overflow. */
-  .error { margin-top:.5rem; padding:.5rem; border-radius:6px; background:var(--danger-tint);
+  .error { margin-bottom:.5rem; padding:.5rem; border-radius:6px; background:var(--danger-tint);
     color:var(--danger-soft); font-size:.8rem; white-space:pre-wrap; overflow-wrap:anywhere;
     max-height:7.5rem; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--danger) transparent;
     display:flex; align-items:flex-start; gap:.5rem; }
@@ -249,6 +251,6 @@
   .revert { position:sticky; top:0; flex:0 0 auto; font:inherit; font-size:11px;
     padding:2px 8px; white-space:nowrap; cursor:pointer; }
   .revert:disabled { opacity:.5; cursor:default; }
-  .cpu-note { margin-top:.5rem; padding:.4rem .5rem; border-radius:6px; background:var(--warn-tint);
+  .cpu-note { margin-bottom:.5rem; padding:.4rem .5rem; border-radius:6px; background:var(--warn-tint);
     color:var(--warn); font-size:.75rem; }
 </style>
