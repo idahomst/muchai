@@ -545,7 +545,9 @@ pub fn recipes() -> Vec<ModelRecipe> {
                     &["qwen3vl", "qwen3-vl", "qwen3_vl", "qwen3", "qwen", "llm"],
                     &["mmproj", "vision"],
                 ),
-                role(ComponentRole::Vae, true, &["vae", "ae."]),
+                // Krea 2 pools its Wan VAE here too; it must never pass for
+                // the FLUX.2 VAE Flux.3 needs.
+                role_not(ComponentRole::Vae, true, &["vae", "ae."], &["wan"]),
             ],
             // Neither flag: the engine identifies the checkpoint ("Version:
             // Flux.3 Image Klein" → "running in Flux.3 FLOW mode"), and that is
@@ -689,7 +691,9 @@ pub fn recipes() -> Vec<ModelRecipe> {
                     &["qwen3vl", "qwen3-vl", "qwen3_vl", "qwen3", "llm"],
                     &["mmproj", "vision"],
                 ),
-                role(ComponentRole::Vae, true, &["wan_2.1_vae", "wan2.1_vae", "wan_2.1", "vae"]),
+                // No bare "vae": the shared flux3 pool also holds the FLUX.2
+                // VAE, which must never pass for the Wan one.
+                role(ComponentRole::Vae, true, &["wan_2.1_vae", "wan2.1_vae", "wan_2.1", "wan"]),
             ],
             // Neither flag: upstream's own Krea2 command line passes none.
             vae_format: None,

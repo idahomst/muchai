@@ -119,6 +119,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Krea 2 and Flux.3 share `shared/flux3` (one text encoder) but not a VAE:
+    /// neither may take the other's VAE for its own when completing.
+    #[test]
+    fn krea2_and_flux3_never_take_each_others_vae_from_the_shared_pool() {
+        let root = scratch("krea-flux3-vae");
+        let pool = root.join("shared").join("flux3");
+        std::fs::create_dir_all(&pool).unwrap();
+        let c = ManifestComponents { diffusion_model: "d.gguf".into(), ..Default::default() };
+        let vae = |fam: &str| {
+            plan_completion(fam, &c, &root).into_iter().find(|r| r.role == ComponentRole::Vae).unwrap()
+        };
+
+        std::fs::write(pool.join("wan_2.1_vae.safetensors"), b"x").unwrap();
+        let f = vae("flux3");
+        assert!(!f.have, "the Wan VAE must not complete Flux.3: {f:?}");
+        assert_eq!(f.filename.as_deref(), Some("flux2-vae.safetensors"));
+        assert!(vae("krea2").have);
+
+        std::fs::remove_file(pool.join("wan_2.1_vae.safetensors")).unwrap();
+        std::fs::write(pool.join("flux2-vae.safetensors"), b"x").unwrap();
+        let k = vae("krea2");
+        assert!(!k.have, "the FLUX.2 VAE must not complete Krea 2: {k:?}");
+        assert_eq!(k.filename.as_deref(), Some("wan_2.1_vae.safetensors"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     /// Kontext pools under flux1, so an existing FLUX.1 install completes it for
     /// free. This is the whole reason `pool_family` exists.
     #[test]

@@ -789,9 +789,13 @@ fn infer_single_file_family(filename: &str) -> String {
         ("kontext", "flux1-kontext"),
         ("qwenimageedit", "qwen-image-edit"),
         ("qwenedit", "qwen-image-edit"),
+        ("qwenimage21turbo", "qwen-image-2.1-turbo"),
         ("qwenimage21", "qwen-image-2.1"),
         ("flux2", "flux2"),
         ("flux3", "flux3"),
+        // Before "flux": no Krea 2 file says "flux", but FLUX.1 Krea dev
+        // files say "krea" — hence "krea2", never plain "krea".
+        ("krea2", "krea2"),
         ("flux", "flux1"),
         ("qwen", "qwen-image"),
         ("zimage", "z-image"),
@@ -884,6 +888,30 @@ fn flags_for_family(family: &str) -> manifest::ManifestFlags {
         .unwrap_or_default()
 }
 
+/// Every catalog id: folder names a user's own model must not take.
+fn catalog_ids(app: &AppHandle) -> Vec<String> {
+    load_bundled_catalog(app).into_iter().map(|e| e.id).collect()
+}
+
+/// Why a catalog entry must not install into `model_dir`, or `None` when it may:
+/// the folder is free, empty, or holds this same entry's earlier install. Model
+/// folders are named after the model, so a user's own model can sit on a
+/// catalog id, and an install there would overwrite it — or, on a failed or
+/// cancelled download, delete it.
+fn catalog_folder_conflict(model_dir: &std::path::Path, catalog_id: &str) -> Option<String> {
+    let empty = std::fs::read_dir(model_dir).map(|mut d| d.next().is_none()).unwrap_or(true);
+    if empty {
+        return None;
+    }
+    match manifest::load_from(model_dir) {
+        Ok(m) if matches!(&m.source, manifest::ManifestSource::Catalog { catalog_id: c, .. } if c == catalog_id) => None,
+        _ => Some(format!(
+            "The folder \"{catalog_id}\" in your models directory already holds another model. \
+             Rename or remove that model first."
+        )),
+    }
+}
+
 /// Download every file a catalog entry needs (diffusion + any pooled/override
 /// shared components) and write its `model.json`. Shared components already
 /// present in the pool (from a prior install) are skipped, not re-downloaded.
@@ -912,6 +940,9 @@ pub async fn add_catalog_model(
     }
     let plan = catalog::plan_entry_downloads(&entry, &models_dir);
     let model_dir = plan.model_dir.clone();
+    if let Some(why) = catalog_folder_conflict(&model_dir, &entry.id) {
+        return Err(why);
+    }
     let file_count = plan.files.len() as u32;
 
     let cancel = state.download_cancel.clone();
@@ -1171,7 +1202,7 @@ pub async fn add_url_model(
         return Err("models directory is not set".into());
     }
     let filename = downloader::derive_filename(None, &url);
-    let id = crate::model_names::new_model_folder(&models_dir, &name, &filename);
+    let id = crate::model_names::new_model_folder(&models_dir, &name, &filename, &catalog_ids(&app));
     let model_dir = safe_child_dir(&models_dir, &id).ok_or_else(|| "invalid model id".to_string())?;
     std::fs::create_dir_all(&model_dir).map_err(|e| e.to_string())?;
 
@@ -1447,6 +1478,7 @@ fn safe_model_dir(models_dir: &std::path::Path, id: &str) -> Option<PathBuf> {
 /// per-model folder under `models_dir` holding only `model.json`.
 #[tauri::command]
 pub fn add_local_model(
+    app: AppHandle,
     state: tauri::State<'_, AppState>,
     diffusion_path: String,
     name: String,
@@ -1464,7 +1496,7 @@ pub fn add_local_model(
         return Err(format!("no such file: {diffusion_path}"));
     }
     let filename = basename(&diffusion_path);
-    let id = crate::model_names::new_model_folder(&models_dir, &name, &filename);
+    let id = crate::model_names::new_model_folder(&models_dir, &name, &filename, &catalog_ids(&app));
     let model_dir = safe_child_dir(&models_dir, &id).ok_or_else(|| "invalid model id".to_string())?;
     std::fs::create_dir_all(&model_dir).map_err(|e| e.to_string())?;
 
@@ -2922,6 +2954,51 @@ mod tests {
             assert_eq!(infer_single_file_family(name), "qwen-image-2.1", "{name}");
         }
         assert_eq!(infer_single_file_family("qwen-image-2512-Q2_K.gguf"), "qwen-image");
+    }
+
+    /// The URL / local-file path, not only the folder scan: a Turbo file filed
+    /// as plain 2.1 runs without its sigma schedule, and a Krea 2 file falling
+    /// through to `sd15` is saved as a single checkpoint that cannot run.
+    /// Folders are named after the model now, so a user's model can sit where a
+    /// catalog entry would install. A catalog add must not overwrite it — nor
+    /// delete it when the download fails or is cancelled.
+    #[test]
+    fn a_catalog_install_refuses_a_folder_that_is_not_its_own() {
+        let root = scratch("catalog-conflict");
+        assert_eq!(catalog_folder_conflict(&root.join("sdxl-base-1.0"), "sdxl-base-1.0"), None, "free");
+
+        let write = |dir: &std::path::Path, source: &str| {
+            std::fs::create_dir_all(dir).unwrap();
+            std::fs::write(dir.join("model.json"), format!(
+                r#"{{"schema_version":1,"id":"x","name":"X","family":"sdxl","source":{source},
+                   "components":{{"diffusion_model":"m.safetensors"}},"flags":{{}}}}"#
+            )).unwrap();
+        };
+        let mine = root.join("sdxl-base-1.0");
+        write(&mine, r#"{"kind":"local","original_path":"/a/m.safetensors"}"#);
+        let err = catalog_folder_conflict(&mine, "sdxl-base-1.0").expect("a user's model must be refused");
+        assert!(err.contains("sdxl-base-1.0"), "{err}");
+
+        let reinstall = root.join("z-image-turbo-q4k");
+        write(&reinstall, r#"{"kind":"catalog","catalog_id":"z-image-turbo-q4k","url":"https://h/x"}"#);
+        assert_eq!(catalog_folder_conflict(&reinstall, "z-image-turbo-q4k"), None, "its own earlier install");
+
+        let stray = root.join("qwen-image-2.1-q8");
+        std::fs::create_dir_all(&stray).unwrap();
+        std::fs::write(stray.join("notes.txt"), b"mine").unwrap();
+        assert!(catalog_folder_conflict(&stray, "qwen-image-2.1-q8").is_some(), "unknown contents are not ours");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn turbo_and_krea2_files_are_inferred_as_their_own_families() {
+        for name in ["qwen-image-2.1-turbo-Q4_K_M.gguf", "Qwen_Image_2.1_Turbo-Q8_0.gguf"] {
+            assert_eq!(infer_single_file_family(name), "qwen-image-2.1-turbo", "{name}");
+        }
+        for name in ["krea2_turbo-Q4_K_M.gguf", "Krea-2-Turbo-Q8_0.gguf"] {
+            assert_eq!(infer_single_file_family(name), "krea2", "{name}");
+        }
+        assert_eq!(infer_single_file_family("flux1-krea-dev-Q4_K_S.gguf"), "flux1");
     }
 
     /// The exact URL the user pasted. Everything here is known from the
