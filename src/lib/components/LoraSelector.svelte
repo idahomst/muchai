@@ -49,7 +49,7 @@
 </script>
 
 <button class="choose" bind:this={anchorEl} onclick={() => (open = !open)}
-  aria-haspopup="listbox" aria-expanded={open}>Choose…</button>
+  aria-haspopup="listbox" aria-expanded={open} title="Pick LoRAs for this run">＋ LoRA</button>
 
 {#if open}
   <PickerPopover
@@ -92,9 +92,10 @@
 {/if}
 
 <style>
-  .choose { margin-left: auto; background: transparent; border: none; color: var(--link);
-    font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0 0 12px; }
-  .choose:hover { text-decoration: underline; }
+  .choose { flex:0 0 auto; height:32px; padding:0 12px; border-radius:16px; cursor:pointer;
+    background:transparent; border:1px dashed var(--border-strong); color:var(--link);
+    font:inherit; font-size:12.5px; font-weight:550; white-space:nowrap; }
+  .choose:hover { background:var(--card-hover); }
 
   /* Rows are authored here and rendered inside PickerPopover, so these scoped
      rules still apply. Same anatomy as a model row: marker, full-width name,

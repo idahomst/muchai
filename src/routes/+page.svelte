@@ -3,7 +3,6 @@
   import { get } from "svelte/store";
   import { settings, request, history, sysStats, gpuDevices, refreshLibrary, refreshLoras, downloadProgress, downloadBusy, downloadError, library, selectedModelId, modelNotice, engineUpdateTag, engineInstalling, engineError, editFamilies } from "$lib/stores";
   import { getSettings, setSettings, listHistory, onSystemStats, listGpuDevices, onDownloadProgress, onEngineUpdate, listEditFamilies } from "$lib/api";
-  import ModelSelector from "$lib/components/ModelSelector.svelte";
   import NewModelDialog from "$lib/components/NewModelDialog.svelte";
   import ModelEditor from "$lib/components/ModelEditor.svelte";
   import AddLoraDialog from "$lib/components/AddLoraDialog.svelte";
@@ -18,9 +17,8 @@
   import ImagePreview from "$lib/components/ImagePreview.svelte";
   import ParamsPanel from "$lib/components/ParamsPanel.svelte";
   import HistoryStrip from "$lib/components/HistoryStrip.svelte";
-  import LoraPanel from "$lib/components/LoraPanel.svelte";
   import ResourceMonitor from "$lib/components/ResourceMonitor.svelte";
-  import ThemeToggle from "$lib/components/ThemeToggle.svelte";
+  import TopBar from "$lib/components/TopBar.svelte";
   import WelcomeDialog from "$lib/components/WelcomeDialog.svelte";
   import PreferencesDialog from "$lib/components/PreferencesDialog.svelte";
   import AboutDialog from "$lib/components/AboutDialog.svelte";
@@ -148,48 +146,28 @@
 <svelte:window {onkeydown} />
 
 <main class="app">
+  <TopBar onHelp={() => (showHelp = true)} onPrefs={() => (showPrefs = true)}
+    onNewModel={() => (showNew = true)} onEditModel={(e) => (editing = e)}
+    onAddLora={() => (showAddLora = true)} onEditLora={(l) => (editingLora = l)} />
+  <div class="work">
   <aside class="controls">
-    <header class="panel-head">
-      <h1 class="brand">Much<span class="ai">AI</span></h1>
-      <div class="hdr-actions">
-        <button class="iconbtn" aria-label="Help" title="Help (F1)" onclick={() => (showHelp = true)}>?</button>
-        <button class="iconbtn" aria-label="Preferences"
-          title={$engineUpdateTag ? "Preferences — engine update available" : "Preferences"}
-          onclick={() => (showPrefs = true)}>⚙{#if $engineUpdateTag}<span class="dot" aria-hidden="true"></span>{/if}</button>
-        <ThemeToggle />
-      </div>
-    </header>
-
-    <div class="panel-selector">
-      <ModelSelector onNew={() => (showNew = true)} onEdit={(e) => (editing = e)} />
-      {#if $modelNotice}
-        <div class="model-notice" role="status">
-          <span>{$modelNotice}</span>
-          <button class="notice-x" aria-label="Dismiss" onclick={() => modelNotice.set(null)}>✕</button>
-        </div>
-      {/if}
-    </div>
-
     <div class="panel-body">
       <RefImagePanel />
       <PromptPanel />
       <div class="divider"></div>
       <p class="section">Parameters</p>
       <SettingsPanel />
-      <div class="divider"></div>
-      <LoraPanel onAdd={() => (showAddLora = true)} onEdit={(l) => (editingLora = l)} />
     </div>
-
     <div class="panel-foot">
       <GenerateBar />
     </div>
   </aside>
-
   <section class="stage">
     <ImagePreview onNeedEditModel={() => (showNew = true)} />
     <ParamsPanel />
     <HistoryStrip />
   </section>
+  </div>
 </main>
 <ResourceMonitor onAbout={() => (showAbout = true)} />
 
@@ -244,35 +222,10 @@
 {/if}
 
 <style>
-  .app { display:flex; height:calc(100vh - 34px); }
+  .app { display:flex; flex-direction:column; height:calc(100vh - 34px); }
+  .work { flex:1 1 auto; min-height:0; display:flex; }
   .controls { flex:0 0 340px; display:flex; flex-direction:column;
     border-right:1px solid var(--border); overflow:hidden; }
-
-  .panel-head { flex:0 0 auto; display:flex; align-items:center; gap:8px;
-    padding:14px 16px; border-bottom:1px solid var(--border); }
-  .brand { margin:0; font-size:16px; font-weight:650; letter-spacing:-.01em; }
-  .brand .ai { color:var(--accent); }
-  .hdr-actions { margin-left:auto; display:flex; align-items:center; gap:6px; }
-  .iconbtn { width:30px; height:30px; border-radius:8px; display:grid; place-items:center;
-    color:var(--text-muted); cursor:pointer; font:inherit; font-size:14px;
-    background:transparent; border:1px solid transparent; }
-  .iconbtn:hover { background:var(--card-hover); color:var(--text); }
-  /* The whole engine-update notification: a dot, absolutely positioned so it
-     rides the gear without changing the header's layout. */
-  .iconbtn { position:relative; }
-  .dot { position:absolute; top:4px; right:4px; width:6px; height:6px;
-    border-radius:50%; background:var(--accent); }
-
-  .panel-selector { flex:0 0 auto; padding:12px 16px; border-bottom:1px solid var(--border); }
-  .model-notice { display:flex; align-items:flex-start; gap:8px; margin-top:10px;
-    padding:8px 10px; border-radius:var(--radius-sm); font-size:12px; line-height:1.4;
-    background:var(--warn-tint); color:var(--warn); }
-  .model-notice span { flex:1; }
-  .notice-x { flex:0 0 auto; width:18px; height:18px; display:grid; place-items:center;
-    border:none; background:transparent; color:var(--text-muted); cursor:pointer;
-    font-size:11px; border-radius:4px; }
-  .notice-x:hover { background:var(--card-hover); color:var(--text); }
-
   .panel-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:16px;
     display:flex; flex-direction:column;
     scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }

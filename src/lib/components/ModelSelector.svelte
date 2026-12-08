@@ -2,8 +2,6 @@
   import { library, request, selectedModelId, modelNotice, sysStats, revealModelPicker } from "../stores";
   import { rateLibrary } from "../api";
   import { familyBadge, quantBadge } from "../modelFormat";
-  import { HELP } from "../helpText";
-  import InfoHint from "./InfoHint.svelte";
   import PickerPopover from "./PickerPopover.svelte";
   import type { LibraryEntry, LibraryFit } from "../types";
 
@@ -93,25 +91,22 @@
 </script>
 
 <div class="selector-root">
-  <div class="label">Model<InfoHint text={HELP.model} label="About models" /></div>
-
+  <!-- One line in the top bar: the full name, then its badges. The name only
+       ellipsizes when the window is genuinely too narrow; the title keeps it. -->
   <button class="selector" class:open bind:this={anchorEl} onclick={toggle}
-    aria-haspopup="listbox" aria-expanded={open}>
+    aria-haspopup="listbox" aria-expanded={open}
+    title={selected ? `Model: ${selected.name}` : "Pick a model"}>
     <span class="diamond" aria-hidden="true">◆</span>
-    <!-- Name on its own line, badges beneath it. On one line the badge group is
-         nowrap and cannot shrink, so the name absorbed the whole deficit. -->
-    <span class="trigger-text">
-      {#if selected}
-        <span class="sel-name" title={selected.name}>{selected.broken ? "⚠ " : ""}{selected.name}</span>
-        <span class="sel-meta">
-          {#if quantBadge(selected)}<span class="chip">{quantBadge(selected)}</span>{/if}
-          <span class="chip fam">{familyBadge(selected)}</span>
-          {#if selected.incomplete.length > 0}<span class="chip todo" title="Missing required components — open ✎ to complete">incomplete</span>{/if}
-        </span>
-      {:else}
-        <span class="sel-name placeholder">No model selected</span>
-      {/if}
-    </span>
+    {#if selected}
+      <span class="sel-name">{selected.broken ? "⚠ " : ""}{selected.name}</span>
+      <span class="sel-meta">
+        {#if quantBadge(selected)}<span class="chip">{quantBadge(selected)}</span>{/if}
+        <span class="chip fam">{familyBadge(selected)}</span>
+        {#if selected.incomplete.length > 0}<span class="chip todo" title="Missing required components — open ✎ to complete">incomplete</span>{/if}
+      </span>
+    {:else}
+      <span class="sel-name placeholder">No model selected</span>
+    {/if}
     <span class="caret" aria-hidden="true">⌄</span>
   </button>
 
@@ -155,19 +150,17 @@
 </div>
 
 <style>
-  .selector-root { display: flex; flex-direction: column; gap: 8px; }
-  .label { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: .1rem; }
+  .selector-root { display: flex; min-width: 0; max-width: 100%; }
 
-  .selector { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px;
-    padding: 8px 12px; border-radius: var(--radius); cursor: pointer;
+  .selector { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 32px;
+    padding: 0 10px; border-radius: 16px; cursor: pointer; font: inherit;
     background: var(--card); border: 1px solid var(--border); color: var(--text); text-align: left; }
   .selector:hover { background: var(--card-hover); border-color: var(--border-strong); }
   .selector.open { border-color: var(--border-strong); }
   .diamond { flex: 0 0 auto; color: var(--accent); font-size: 11px; line-height: 1; }
-  .trigger-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .sel-name { font-size: 14px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sel-name { flex: 0 1 auto; min-width: 0; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sel-name.placeholder { color: var(--text-muted); font-weight: 400; }
-  .sel-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .sel-meta { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; }
   .caret { flex: 0 0 auto; font-size: 12px; color: var(--text-faint); }
 
   .chip { font-size: 10.5px; font-weight: 600; letter-spacing: .02em; padding: 2px 7px;
