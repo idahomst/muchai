@@ -1,7 +1,7 @@
 import { writable, derived, get } from "svelte/store";
 import type { GenerationRequest, GalleryItem, SystemStats, AppConfig, ProgressUpdate, GpuDevice, LibraryEntry, DownloadProgress, LoraInfo } from "./types";
 import { defaultRequest } from "./types";
-import { listLibrary, listLoras, addCatalogModel } from "./api";
+import { listLibrary, listLoras, addCatalogModel, setSettings } from "./api";
 
 export const request = writable<GenerationRequest>(defaultRequest());
 export const settings = writable<AppConfig | null>(null);
@@ -206,3 +206,18 @@ export type GenStatus =
   | { kind: "error"; message: string };
 
 export const genStatus = writable<GenStatus>({ kind: "idle" });
+
+/** Show or hide the image-details overlay (persisted as `params_expanded`).
+ *  Optimistic; rolls back and rethrows if the config cannot be written. */
+export async function toggleParamsExpanded(): Promise<void> {
+  const prev = get(settings);
+  if (!prev) return;
+  const next = { ...prev, params_expanded: !prev.params_expanded };
+  settings.set(next);
+  try {
+    await setSettings(next);
+  } catch (e) {
+    settings.set(prev);
+    throw e;
+  }
+}

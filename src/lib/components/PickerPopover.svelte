@@ -82,8 +82,8 @@
     place();
   });
 
-  // Stay glued to the anchor while the sidebar scrolls under it. Capture phase:
-  // `.panel-body` scrolls, not the window, and scroll does not bubble.
+  // Stay glued to the anchor if anything scrolls under it. Capture phase:
+  // a container may scroll, not the window, and scroll does not bubble.
   $effect(() => {
     queueMicrotask(() => inputEl?.focus());
     window.addEventListener("scroll", place, true);

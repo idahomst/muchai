@@ -2,8 +2,9 @@
   import { get } from "svelte/store";
   import { currentImage, currentItem, history, livePreview, library, selectedModelId,
            editFamilies, request, catalogHighlightId, revealModelPicker,
-           pendingRun, viewingLive, refSuggestedSize } from "../stores";
+           pendingRun, viewingLive, refSuggestedSize, settings, toggleParamsExpanded } from "../stores";
   import { deleteImage, listHistory, imageSrc, openFolder, pickRefImage } from "../api";
+  import ParamsPanel from "./ParamsPanel.svelte";
 
   let { onNeedEditModel }: { onNeedEditModel: () => void } = $props();
 
@@ -61,7 +62,7 @@
       // Select the item that slid into the deleted slot, else the new last, else clear.
       const pick = next[Math.min(idx, next.length - 1)] ?? null;
       if (pick) {
-        // Viewing only, like every other selection — the left panel is the
+        // Viewing only, like every other selection — the bars and the prompt are the
         // user's working state and a delete must not rewrite it.
         currentImage.set(imageSrc(pick.image_path));
         currentItem.set(pick);
@@ -162,6 +163,12 @@
           <button class="tool" onclick={cancel} disabled={busy}
             aria-label="Cancel" title="Cancel">Cancel</button>
         {:else}
+          <button class="tool" class:on={$settings?.params_expanded}
+            onclick={() => { void toggleParamsExpanded().catch((e) => (error = String(e))); }}
+            disabled={!$currentItem} aria-label="Image details" aria-pressed={$settings?.params_expanded ?? false}
+            title="Image details">
+            <span aria-hidden="true">ⓘ</span>
+          </button>
           <button class="tool" onclick={editThisImage} disabled={!$currentItem || busy}
             aria-label="Edit this image" title="Edit this image">
             <span aria-hidden="true">✎</span>
@@ -184,6 +191,8 @@
       <p class="empty-sub">Pick a model, write a prompt, then press Generate.</p>
     </div>
   {/if}
+  <!-- Image details, over the lower part of the image; ⓘ opens it. -->
+  <ParamsPanel />
 </div>
 
 <style>
@@ -216,6 +225,7 @@
     box-shadow:0 2px 8px rgba(0,0,0,.35); }
   .tool:hover:not(:disabled) { background:rgba(0,0,0,.78); color:#fff; border-color:rgba(255,255,255,.32); }
   .tool:disabled { opacity:.5; cursor:default; }
+  .tool.on { border-color:rgba(255,255,255,.55); }
   .tool.danger:hover:not(:disabled) { color:var(--danger-soft); border-color:var(--danger); }
 
   .ask { font-size:.75rem; background:var(--overlay); color:var(--on-overlay);

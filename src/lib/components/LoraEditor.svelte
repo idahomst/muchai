@@ -36,7 +36,7 @@
     try {
       await deleteLora(lora.id);
       // Drop it from the run as well, or the next generate fails pre-flight on
-      // a LoRA that no longer exists — and with the sidebar showing only what
+      // a LoRA that no longer exists — and with the top bar showing only what
       // is switched on, there would be no row left to turn off.
       request.update((r) => ({ ...r, loras: r.loras.filter((s) => s.name !== lora.name) }));
       await refreshLoras();

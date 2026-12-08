@@ -39,7 +39,7 @@
     return selected.find((s) => s.name === name)?.weight ?? 1.0;
   }
 
-  // The sidebar shows the run, not the library. Its length tracks what is
+  // The chips show the run, not the library. Its length tracks what is
   // switched on rather than how many files the user owns, so a fiftieth LoRA
   // costs nothing here.
   const active = $derived(entries.filter((l) => isOn(l.name)));

@@ -12,7 +12,7 @@
   const tipId = `hint-${counter++}`;
 
   // The tooltip is position:fixed AND portalled to <body> (see `portal`), so it
-  // escapes both the settings sidebar's `overflow:hidden auto` clip and every
+  // escapes any ancestor's overflow clip (a chip popover, a dialog) and every
   // ancestor stacking context (e.g. labels with opacity < 1) that would
   // otherwise let the resource monitor / stage / neighbouring inputs paint over
   // it. Placed just under the trigger and clamped to the viewport.

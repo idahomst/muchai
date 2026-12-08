@@ -14,30 +14,37 @@ There is a lot on screen at once, so here is the same window with the detail
 stripped out:
 
 ```
-┌──────────────┬────────────────────────────┐
-│ Model        │                            │
-│ Prompt       │      your picture          │
-│ Parameters   │      appears here          │
-│ LoRAs        │                            │
-│ [ Generate ] │  ── earlier pictures ──    │
-├──────────────┴────────────────────────────┤
-│ what your computer is doing right now     │
-└───────────────────────────────────────────┘
+┌───────────────────────────────────────────────┬─────────┐
+│ [Model ▾]  [LoRA · 0.8 ✕]  [+ LoRA]   ? ⚙ ☀   │         │
+│ [1024 × 1024] [Steps 20] [CFG 6] [Seed …]   ▥ │         │
+├───────────────────────────────────────────────┤ earlier │
+│                                               │ pictures│
+│            your picture appears here          │         │
+│                                               │         │
+│ ┌───────────────────────────────────────────┐ │         │
+│ │ [+]  Prompt …                             │ │         │
+│ │                            [ Generate ]   │ │         │
+│ └───────────────────────────────────────────┘ │         │
+├───────────────────────────────────────────────┴─────────┤
+│ what your computer is doing right now                   │
+└─────────────────────────────────────────────────────────┘
 ```
 
-Everything you change is on the left. Everything you make is on the right. The
-strip along the bottom shows how hard your computer is working; you can ignore
-it entirely. So can you ignore **Parameters** and **LoRAs** for now — the first
-is a set of dials with sensible values already in them, and the second is an
-optional add-on that nudges a model towards a particular style. Neither is
-needed for your first picture.
+What the picture is made of sits along the top: the **model**, any **LoRAs**,
+and below them the settings, each shown with its current value. You write at
+the bottom, under the picture. Earlier pictures line up on the right, newest at
+the top; **▥** hides or shows that column. The strip along the very bottom shows
+how hard your computer is working; you can ignore it entirely. So can you ignore
+the settings and **LoRAs** for now — the settings already hold sensible values,
+and a LoRA is an optional add-on that nudges a model towards a particular style.
+Neither is needed for your first picture.
 
 ## Step 1 — Get a model
 
 A model is a large file that knows how to draw. MuchAI does not come with one,
 because each is several gigabytes and no single model suits everyone.
 
-At the top left, under **Model**, click the model box and then **＋ Add…**. The
+At the top left, click the model box and then **＋ Add…**. The
 **Catalog** tab lists models that are known to work, and each row carries a small
 badge telling you how it will do on *your* computer:
 
@@ -68,16 +75,17 @@ better than being poetic:
 Subject, setting, lighting, style. Any of them you leave out, the model chooses
 for you.
 
-Below it is the **Negative prompt**, for things you do *not* want — `blurry`,
-`text`, `extra fingers`. It can stay empty, and for many of the newer, faster
-models it is simply ignored, so an empty box is often the right answer rather
-than a missed opportunity. The ⓘ beside the box tells you whether the model you
-picked pays attention to it.
+There is also a **Negative prompt**, for things you do *not* want — `blurry`,
+`text`, `extra fingers`. It hides behind **▸ Negative prompt** under the prompt,
+and only appears when **CFG** is above 1: at CFG 1, which is what the newer,
+faster models use, the negative prompt is simply ignored. So most of the time
+you will not see it, and that is the right answer rather than a missed
+opportunity.
 
 ## Step 3 — Press Generate
 
-**Generate** is the large button at the bottom of the left column. The little
-`Ctrl ↵` on it means you can press Ctrl and Enter together instead.
+**Generate** is the large button at the bottom right of the writing area. The
+little `Ctrl ↵` on it means you can press Ctrl and Enter together instead.
 
 A bar shows the progress. While it works, a rough draft of your picture appears
 and sharpens step by step — an early draft looking blotchy and strange is normal,
@@ -86,16 +94,16 @@ not a broken picture. If it is clearly heading somewhere you do not want, press
 
 ## Where your pictures go
 
-Every finished picture is saved automatically and joins the strip below the
-large one. Click any of them to bring it back.
+Every finished picture is saved automatically and joins the column on the
+right, newest at the top. Click any of them to bring it back.
 
-The buttons above the picture let you open the folder it was saved in, or delete
+The buttons on the picture let you open the folder it was saved in, or delete
 it. Deleting moves the file to your system Trash, so a mistake is recoverable.
 
-Each picture also remembers every setting that made it. Select an older picture
-and press **Load**, next to the words *from this image*, and all of those
-settings come back — the way to make another picture like one you liked, instead
-of trying to remember what you typed.
+Each picture also remembers every setting that made it. Select an older picture,
+press **ⓘ** on it to see those settings, and press **Load**, next to the words
+*from this image*, and all of them come back — the way to make another picture
+like one you liked, instead of trying to remember what you typed.
 
 ## Changing a photo you already have
 
@@ -104,8 +112,9 @@ that job. An ordinary model cannot do it. In the catalog, that is
 **Flux.3 klein** or **Qwen-Image 2.1**. Both also make pictures from text as
 usual; they only edit when you give them a photo.
 
-Once such a model is selected, an **Image to edit** panel appears above the
-prompt. Drop your photo onto it, or click to choose a file. The **Prompt** box
+Once such a model is selected, a **＋ Picture** slot appears to the left of the
+prompt. Drop your photo anywhere on the window, or click the slot to choose a
+file. Click the picture afterwards to replace or remove it. The **Prompt** box
 becomes **Instruction**, and this is where nearly everyone goes wrong the first
 time:
 

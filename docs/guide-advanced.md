@@ -134,7 +134,7 @@ not make it follow the prompt harder, it degrades the image. Only SD 1.5 and SDX
 use a conventional CFG around 7; Qwen-Image uses real guidance but wants a low
 2.5, and Qwen-Image 2.1 wants 6.
 
-Rather than memorise this, use **Use recommended settings**, which fills in the
+Rather than memorise this, use **Use recommended** in the settings bar, which fills in the
 values known to work for the selected model:
 
 | Family | Steps | CFG | Sampler | Size |
@@ -161,8 +161,9 @@ each with its own **strength** — 1.0 is the trained weight; 0.5–0.8 blends m
 gently; stacking several at full strength usually muddies all of them.
 
 Add one from a file, or by pasting a Civitai link, which also brings across the
-LoRA's name and its trigger words. Trigger words are clickable and append
-themselves to your prompt. A LoRA trained with a trigger will do very little
+LoRA's name and its trigger words. Each active LoRA shows as a chip in the top
+bar; click it for its strength slider and trigger words. Trigger words are
+clickable and append themselves to your prompt. A LoRA trained with a trigger will do very little
 without it.
 
 **Compatibility is your call.** A LoRA is trained against one base family and
@@ -176,8 +177,8 @@ output quality drops for no other reason.
 ## Instruction editing in depth
 
 Editing needs a model that can read a reference image: Flux.3 klein, Qwen-Image
-2.1, or the older Qwen-Image-Edit and FLUX.1 Kontext. Select one and an **Image
-to edit** panel appears. Attach an image and the prompt box becomes
+2.1, or the older Qwen-Image-Edit and FLUX.1 Kontext. Select one and a
+**＋ Picture** slot appears beside the prompt. Attach an image and the prompt box becomes
 **Instruction**; leave it empty and Flux.3 and Qwen-Image 2.1 generate from text
 as usual.
 
@@ -190,7 +191,7 @@ every step. On a 12 GB RTX 3060, a 512×512 Flux.3 klein edit took about 24
 seconds of sampling against 12 for the same image from text. The older
 Qwen-Image-Edit is far slower, around 41 seconds a step on that card.
 
-**Use recommended settings** applies each family's values. Output size is
+**Use recommended** applies each family's values. Output size is
 matched to your input image automatically. An edited result can be
 fed straight back in as the next input, which is usually better than trying to
 express two changes in one instruction.

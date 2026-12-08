@@ -27,7 +27,7 @@
   // user had scrolled off to older images. Bring it into view when a run
   // starts, so the thing that just became the selected tile is visible.
   let strip: HTMLDivElement;
-  $: if ($pendingRun && strip) strip.scrollTo({ left: 0, behavior: "smooth" });
+  $: if ($pendingRun && strip) strip.scrollTo({ top: 0, behavior: "smooth" });
 
   // Viewing only. Clicking a thumbnail used to overwrite the whole left panel,
   // which destroyed whatever the user was in the middle of composing just to
@@ -83,23 +83,26 @@
 </div>
 
 <style>
-  /* Thin auto-hide scrollbar so the strip stays quiet until hovered. */
-  .strip { display:flex; gap:8px; overflow-x:auto; padding:6px 2px 8px; min-height:66px; align-items:center;
+  /* A column beside the image, newest on top (history is already newest-first,
+     so only the axis changed). Thin auto-hide scrollbar so it stays quiet. */
+  .strip { width:112px; height:100%; box-sizing:border-box; display:flex; flex-direction:column;
+    align-items:center; gap:8px; overflow-y:auto; overflow-x:hidden; padding:10px 0;
     scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
-  .strip::-webkit-scrollbar { height:6px; }
+  .strip::-webkit-scrollbar { width:6px; }
   .strip::-webkit-scrollbar-thumb { background:var(--border-strong); border-radius:6px; }
   .strip::-webkit-scrollbar-thumb:hover { background:var(--text-faint); }
-  .batch { display:flex; gap:8px; position:relative; padding-bottom:6px; }
-  .batch::after { content:''; position:absolute; left:0; right:0; bottom:0; height:3px;
+  /* A batch is a group of tiles with an accent bar down its left edge. */
+  .batch { display:flex; flex-direction:column; gap:8px; position:relative; padding-left:6px; }
+  .batch::before { content:''; position:absolute; top:0; bottom:0; left:0; width:3px;
     background:var(--accent); border-radius:2px; }
   .thumb { padding:0; border:1px solid var(--border); border-radius:8px; overflow:hidden;
-    width:58px; height:58px; flex:0 0 auto; cursor:pointer; background:none; position:relative; }
+    width:88px; height:88px; flex:0 0 auto; cursor:pointer; background:none; position:relative; }
   .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
   .thumb:hover { border-color:var(--border-strong); }
   /* Accent ring on the active thumb (matches focus rings elsewhere). */
   .thumb.selected { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
-  .idx { position:absolute; bottom:1px; left:1px; background:var(--overlay); color:var(--on-overlay);
-    font-size:.55rem; line-height:1.3; border-radius:3px; padding:0 .25rem; }
+  .idx { position:absolute; bottom:2px; left:2px; background:var(--overlay); color:var(--on-overlay);
+    font-size:.6rem; line-height:1.3; border-radius:3px; padding:0 .25rem; }
   /* Dashed while there is nothing to show yet, so the slot reads as "reserved"
      rather than as an image that failed to load. */
   .thumb.pending { border-style:dashed; border-color:var(--accent); display:grid; place-items:center;
@@ -107,5 +110,5 @@
   .spinner { width:18px; height:18px; border-radius:50%; border:2px solid var(--border-strong);
     border-top-color:var(--accent); animation:spin .8s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
-  .empty { opacity:.5; font-size:.8rem; }
+  .empty { opacity:.6; font-size:.75rem; text-align:center; padding:0 8px; }
 </style>

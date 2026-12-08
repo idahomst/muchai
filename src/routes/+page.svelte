@@ -13,7 +13,6 @@
   import SettingsChips from "$lib/components/SettingsChips.svelte";
   import ImagePreview from "$lib/components/ImagePreview.svelte";
   import Composer from "$lib/components/Composer.svelte";
-  import ParamsPanel from "$lib/components/ParamsPanel.svelte";
   import HistoryStrip from "$lib/components/HistoryStrip.svelte";
   import ResourceMonitor from "$lib/components/ResourceMonitor.svelte";
   import TopBar from "$lib/components/TopBar.svelte";
@@ -150,12 +149,13 @@
     <SettingsChips />
   </TopBar>
   <div class="work">
-  <section class="stage">
-    <ImagePreview onNeedEditModel={() => (showNew = true)} />
-    <Composer />
-    <ParamsPanel />
-    <HistoryStrip />
-  </section>
+    <section class="stage">
+      <ImagePreview onNeedEditModel={() => (showNew = true)} />
+      <Composer />
+    </section>
+    {#if $settings?.history_visible ?? true}
+      <aside class="history" aria-label="History"><HistoryStrip /></aside>
+    {/if}
   </div>
 </main>
 <ResourceMonitor onAbout={() => (showAbout = true)} />
@@ -214,4 +214,5 @@
   .app { display:flex; flex-direction:column; height:calc(100vh - 34px); }
   .work { flex:1 1 auto; min-height:0; display:flex; }
   .stage { flex:1; display:flex; flex-direction:column; padding:10px 12px; gap:8px; min-width:0; min-height:0; }
+  .history { flex:0 0 auto; min-height:0; border-left:1px solid var(--border); }
 </style>
