@@ -196,5 +196,5 @@
   .fbtn { flex: 1; text-align: center; font-size: 12px; font-weight: 550; padding: 7px 8px;
     border-radius: var(--radius-sm); cursor: pointer; background: transparent; border: none; color: var(--text-muted); }
   .fbtn:hover { background: var(--card-hover); color: var(--text); }
-  .fbtn.add { color: var(--accent); }
+  .fbtn.add { color: var(--link); }
 </style>

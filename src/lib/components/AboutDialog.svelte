@@ -79,7 +79,7 @@
   ul { margin:0; padding-left:1.1rem; display:flex; flex-direction:column; gap:.15rem;
     font-size:13px; line-height:1.4; }
   .link { font:inherit; padding:0; background:none; border:none; cursor:pointer;
-    color:var(--accent-bright); text-decoration:underline; }
+    color:var(--link); text-decoration:underline; }
   .note { color:var(--text-muted); }
   .commit { color:var(--text-faint); font-variant-numeric:tabular-nums; margin-left:.3rem; }
   .copyright { margin:16px 0 0; font-size:12px; color:var(--text-faint); }

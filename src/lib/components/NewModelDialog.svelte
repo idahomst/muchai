@@ -375,7 +375,7 @@
     background: var(--accent-soft); padding: 2px 6px; border-radius: 5px; text-transform: uppercase; }
   .catmeta { font-size: 11.5px; color: var(--text-muted); margin-top: 3px; }
   .catmeta .fam { color: var(--text); }
-  .src { background: none; border: none; padding: 0; font: inherit; font-size: 11.5px; color: var(--accent); cursor: pointer; }
+  .src { background: none; border: none; padding: 0; font: inherit; font-size: 11.5px; color: var(--link); cursor: pointer; }
   .src:hover { text-decoration: underline; }
   .catadd { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
   .vfit { font-size: 11px; font-weight: 600; white-space: nowrap; }

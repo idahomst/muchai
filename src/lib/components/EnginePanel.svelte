@@ -282,7 +282,7 @@
     font-size:12px; color:var(--text-muted); }
   .changes li { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .more { align-self:flex-start; background:none; border:none; padding:0; font:inherit;
-    font-size:11.5px; color:var(--accent); text-decoration:underline; cursor:pointer; }
+    font-size:11.5px; color:var(--link); text-decoration:underline; cursor:pointer; }
   .install { align-self:flex-start; margin-top:2px; }
   .hint { margin:0; font-size:11.5px; color:var(--text-muted); }
   .prog { font-size:12px; color:var(--text-muted); }

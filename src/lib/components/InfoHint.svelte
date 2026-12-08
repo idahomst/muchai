@@ -91,7 +91,7 @@
   .info { font:inherit; font-size:.7rem; line-height:1; padding:0 .15rem; margin:0;
     background:none; border:none; color:var(--text-muted); cursor:help; opacity:.75;
     transform:translateY(-2px); }
-  .info:hover, .info:focus-visible { color:var(--accent-bright); opacity:1; }
+  .info:hover, .info:focus-visible { color:var(--link); opacity:1; }
   .tip { position:fixed; z-index:100; width:max-content; max-width:220px;
     padding:.4rem .55rem;
     background:var(--surface); color:var(--text);

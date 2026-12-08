@@ -220,8 +220,9 @@
   .generate:disabled { opacity:.55; cursor:default; }
   .generate:disabled:hover { background:var(--accent); }
   .bolt { font-size:14px; }
-  /* Translucent white pill on the violet button — theme-independent overlay. */
-  .kbd { font-size:11px; font-weight:600; opacity:.75; background:rgba(255,255,255,.16);
+  /* A pill tinted from the button's own text colour, so it reads on any accent
+     (dark text on golden in dark mode, white on blue in light mode). */
+  .kbd { font-size:11px; font-weight:600; opacity:.75; background:color-mix(in srgb, currentColor 14%, transparent);
     border-radius:5px; padding:2px 6px; }
   .cancel { height:40px; padding:0 .9rem; font:inherit; }
   .progress { flex:1; height:12px; background:var(--border-subtle); border-radius:6px; overflow:hidden; }

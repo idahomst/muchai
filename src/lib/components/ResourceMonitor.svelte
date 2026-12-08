@@ -77,5 +77,5 @@
   .num.mem { min-width:5ch; }  /* fits "100.0" */
   .ver { margin-left:auto; padding-left:1rem; color:var(--text-faint);
     font-family:var(--mono); font-size:11px; background:none; border:none; cursor:pointer; }
-  .ver:hover { color:var(--accent-bright); }
+  .ver:hover { color:var(--link); }
 </style>

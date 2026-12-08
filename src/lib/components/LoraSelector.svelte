@@ -92,7 +92,7 @@
 {/if}
 
 <style>
-  .choose { margin-left: auto; background: transparent; border: none; color: var(--accent);
+  .choose { margin-left: auto; background: transparent; border: none; color: var(--link);
     font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0 0 12px; }
   .choose:hover { text-decoration: underline; }
 
@@ -119,5 +119,5 @@
     border-radius: var(--radius-sm); cursor: pointer; background: transparent; border: none;
     color: var(--text-muted); }
   .fbtn:hover { background: var(--card-hover); color: var(--text); }
-  .fbtn.add { color: var(--accent); }
+  .fbtn.add { color: var(--link); }
 </style>

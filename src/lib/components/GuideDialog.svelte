@@ -88,7 +88,7 @@
   .md :global(blockquote p:last-child) { margin:0; }
   .md :global(img) { display:block; max-width:100%; height:auto; margin:4px 0 12px;
     border:1px solid var(--border); border-radius:var(--radius-sm); }
-  .md :global(a) { color:var(--accent); cursor:pointer; }
+  .md :global(a) { color:var(--link); cursor:pointer; }
   .md :global(table) { border-collapse:collapse; margin:0 0 12px; font-size:12px; }
   .md :global(th), .md :global(td) { text-align:left; padding:4px 12px 4px 0;
     border-bottom:1px solid var(--border); }
