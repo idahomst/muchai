@@ -1,0 +1,82 @@
+[V] version: stable-diffusion.cpp version master-1204-682da3a, commit 682da3a --- main.cpp:606
+ggml_vulkan: Found 2 Vulkan devices:
+ggml_vulkan: 0 = Intel(R) UHD Graphics 770 (ADL-S GT1) (Intel open-source Mesa driver) | uma: 1 | rebar: 1 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 65536 | int dot: 0 | matrix cores: none
+ggml_vulkan: 1 = NVIDIA GeForce RTX 3060 (NVIDIA) | uma: 0 | rebar: 0 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 49152 | int dot: 0 | matrix cores: KHR_coopmat
+load_backend: loaded Vulkan backend from ~/g/mst/muchai/src-tauri/binaries/engine/libggml-vulkan.so
+load_backend: loaded CPU backend from ~/g/mst/muchai/src-tauri/binaries/engine/libggml-cpu-alderlake.so
+[V] System Info: 
+   SSE3 = 1 |    SSSE3 = 1 |    AVX = 1 |    AVX_VNNI = 1 |    AVX2 = 1 |    F16C = 1 |    FMA = 1 |    BMI2 = 1 |    OPENMP = 1 |    REPACK = 1 |  --- main.cpp:607
+[V] parse '~/.local/share/muchai/models/krea2-turbo-q4km/krea2_turbo-Q4_K_M.gguf' using gguf format, prefix = '' --- model_loader.cpp:224
+[V] GGUF v3, tensor_count=432, metadata_kv_count=7 --- gguf_reader_ext.h:224
+[I] Detected model family: Krea2 (krea2_turbo-Q4_K_M.gguf) --- generation.cpp:139
+[V] parse '~/.local/share/muchai/models/krea2-turbo-q4km/krea2_turbo-Q4_K_M.gguf' using gguf format, prefix = '' --- model_loader.cpp:224
+[V] GGUF v3, tensor_count=432, metadata_kv_count=7 --- gguf_reader_ext.h:224
+[V] Initializing backend: Vulkan1 --- ggml_extend_backend.cpp:463
+[V] krea2: layers=28, features=6144, heads=48, kv_heads=12, text_dim=2560, text_layers=12, text_heads=20, text_kv_heads=20, channels=16 --- krea2.hpp:150
+[I] conv2d direct auto: Vulkan1 -> on (probe: im2col 0.196 ms, direct 0.102 ms) --- conv_direct.cpp:82
+[I] conv3d direct auto: Vulkan1 -> on (probe: im2col 0.249 ms, direct 0.232 ms) --- conv_direct.cpp:82
+[I] Diffusion model weights: 7089.96 MiB --- model_runtime.cpp:502
+[V] parse '~/.local/share/muchai/models/shared/flux3/Qwen3VL-4B-Instruct-Q8_0.gguf' using gguf format, prefix = '' --- model_loader.cpp:224
+[V] GGUF v3, tensor_count=398, metadata_kv_count=32 --- gguf_reader_ext.h:224
+[V] llm: num_layers = 36, vocab_size = 151936, hidden_size = 2560, intermediate_size = 9728 --- llm.hpp:460
+[W] no vision weights detected, vision disabled --- llm.hpp:466
+[I] flash attention auto: Vulkan1 -> on (Vulkan NVIDIA RTX) --- flash_attn.cpp:83
+[I] Conditioner model weights: 4076.43 MiB --- model_runtime.cpp:502
+[V] parse '~/.local/share/muchai/models/shared/flux3/wan_2.1_vae.safetensors' using safetensors format, prefix = '' --- model_loader.cpp:230
+[I] using VAE for encoding / decoding --- component_builders.cpp:187
+[V] Wan VAE convolution type: 3D --- wan_vae.hpp:1328
+[I] VAE weights: 242.10 MiB --- model_runtime.cpp:502
+[V] auto-fit plan: 3 models, 3 phases, 15102.50 MiB RAM for weights --- run_plan.cpp:77
+[V]   Vulkan0: available weight/compute budget 13792.00 MiB --- run_plan.cpp:79
+[V]   Vulkan1: available weight/compute budget 11644.25 MiB --- run_plan.cpp:79
+[V]   load_dit: 7089.96 MiB params, compute Vulkan1, params Vulkan1 --- run_plan.cpp:85
+[V]   load_text_encoder: 4076.43 MiB params, compute Vulkan1, params Vulkan1 --- run_plan.cpp:85
+[V]   load_vae: 242.10 MiB params, compute Vulkan1, params Vulkan1 --- run_plan.cpp:85
+[V]   phase encode_prompt: load_text_encoder --- run_plan.cpp:98
+[V]   phase sample: load_dit --- run_plan.cpp:98
+[V]   phase vae_decode: load_vae --- run_plan.cpp:98
+[V] parse '<|im_start|>system\nDescribe the image by detailing the color, shape, size, texture, quantity, text, spatial relationships of the objects and background:<|im_end|>\n<|im_start|>user\na red apple on a wooden table<|im_end|>\n<|im_start|>assistant\n' to [['<|im_start|>system\nDescribe the image by detailing the color, shape, size, texture, quantity, text, spatial relationships of the objects and background:<|im_end|>\n<|im_start|>user\n', 1], ['a red apple on a wooden table', 1], ['<|im_end|>\n<|im_start|>assistant\n', 1], ] --- llm_conditioner.cpp:344
+[V] split prompt "<|im_start|>system\nDescribe the image by detailing the color, shape, size, texture, quantity, text, spatial relationships of the objects and background:<|im_end|>\n<|im_start|>user\n" to 34 tokens ["<|im_start|>", "system", "Ċ", "Describe", "Ġthe", "Ġimage", "Ġby", "Ġdetailing", "Ġthe", "Ġcolor", ",", "Ġshape", ",", "Ġsize", ",", "Ġtexture", ",", "Ġquantity", ",", "Ġtext", ",", "Ġspatial", "Ġrelationships", "Ġof", "Ġthe", "Ġobjects", "Ġand", "Ġbackground", ":", "<|im_end|>", "Ċ", "<|im_start|>", "user", "Ċ", ] --- bpe_tokenizer.cpp:245
+[V] split prompt "a red apple on a wooden table" to 7 tokens ["a", "Ġred", "Ġapple", "Ġon", "Ġa", "Ġwooden", "Ġtable", ] --- bpe_tokenizer.cpp:245
+[V] split prompt "<|im_end|>\n<|im_start|>assistant\n" to 5 tokens ["<|im_end|>", "Ċ", "<|im_start|>", "assistant", "Ċ", ] --- bpe_tokenizer.cpp:245
+[V] qwen3vl build cached graph cut plan done (taking 2 ms) --- ggml_graph_cut.cpp:1032
+[I] loading 386/398 tensors from ~/.local/share/muchai/models/shared/flux3/Qwen3VL-4B-Instruct-Q8_0.gguf --- model_loader.cpp:1212
+
+[I] loading tensors completed, taking 1.63s (read: 1.17s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.42s) --- model_loader.cpp:1476
+[V] model manager prepared params backend buffers (3974.14 MB, 386 tensors, 4 blocks, VRAM) on Vulkan1 --- model_manager.cpp:756
+[V] qwen3vl compute buffer size: 13.04 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] qwen3vl compute buffer size: 0.03 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+[V] conditioning cache stored (1/4) --- conditioning_cache.h:131
+[V] free compute buffer: 13.04 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 0.03 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] encode_prompt completed in 1.75 s --- executor.cpp:249
+[I] running in Flux FLOW mode --- denoising_parameterization.cpp:72
+[I] get_sigmas with discrete scheduler --- denoiser.hpp:1132
+[I] sampling started: method=euler, steps=8 --- sampling.cpp:59
+[V] krea2 build cached graph cut plan done (taking 3 ms) --- ggml_graph_cut.cpp:1032
+[I] loading 430/432 tensors from ~/.local/share/muchai/models/krea2-turbo-q4km/krea2_turbo-Q4_K_M.gguf --- model_loader.cpp:1212
+
+[I] loading tensors completed, taking 2.80s (read: 2.14s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.45s) --- model_loader.cpp:1476
+[V] model manager prepared params backend buffers (7089.96 MB, 430 tensors, 8 blocks, VRAM) on Vulkan1 --- model_manager.cpp:756
+[V] krea2 compute buffer size: 60.86 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] krea2 compute buffer size: 1.74 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+
+[V] free compute buffer: 60.86 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 1.74 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] sample completed in 8.00 s --- executor.cpp:249
+[V] VAE decode tile size: 256x256 pixels (32x32 latent) --- vae.hpp:331
+[V] num tiles : 1, 1  --- tiling.cpp:191
+[V] processing 1 tiles --- tiling.cpp:192
+[V] wan_vae build cached graph cut plan done (taking 0 ms) --- ggml_graph_cut.cpp:1032
+[I] loading 104/194 tensors from ~/.local/share/muchai/models/shared/flux3/wan_2.1_vae.safetensors --- model_loader.cpp:1212
+
+[I] loading tensors completed, taking 0.20s (read: 0.03s, memcpy: 0.00s, convert: 0.03s, copy_to_backend: 0.02s) --- model_loader.cpp:1476
+[V] model manager prepared params backend buffers (136.46 MB, 104 tensors, 1 blocks, VRAM) on Vulkan1 --- model_manager.cpp:756
+[V] wan_vae compute buffer size: 145.13 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] wan_vae compute buffer size: 0.07 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+
+[V] free compute buffer: 145.13 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 0.07 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] vae_decode completed in 833.48 ms --- executor.cpp:249
+[I] save result image 0 to '/tmp/smoke/krea.png' (success) --- main.cpp:480
+[I] 1/1 images saved --- main.cpp:556

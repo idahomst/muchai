@@ -51,6 +51,9 @@ items mean right now:
 
 - Engine `master-1204-682da3a`, built from source by `scripts/build-engine.sh`
   (upstream's own Linux builds now need glibc 2.43).
+- Catalog: Krea 2 Turbo (Q4_K_M, Q8_0) and Qwen-Image 2.1 Turbo (Q4_K_M,
+  Q8_0) added; Z-Image Turbo and FLUX.2 klein 9B now from unsloth. Model
+  folders are named after the model (`model-<uuid>` folders are migrated).
 - Qwen-Image 2.1 and Flux.3 klein support (recipes `qwen-image-2.1`, `flux3`).
   Both generate and edit: the reference image is optional.
 - Catalog: Flux.3 klein UD-Q4_K_XL and Q8_0, Qwen-Image 2.1 Q4_K_M and Q8_0.
@@ -198,6 +201,34 @@ driver's SPIR-V compiler thread (`libnvidia-glvkspirv.so.620.70.10` <-
 engine (`master-1017-be48649`) exited 0. Not reproduced in 4 reruns,
 including 2 with a cold shader cache. If it recurs, MuchAI reports a failed
 generation even though the image was written.
+
+### Desktop, RTX 3060 (2026-12-08, engine master-1204-682da3a): new catalog models
+
+Krea 2 Turbo Q4_K_M (vantagewithai) with the Flux.3 pool's
+`Qwen3VL-4B-Instruct-Q8_0.gguf` and `wan_2.1_vae.safetensors`; Qwen-Image 2.1
+Turbo Q4_K_M (unsloth) with the Qwen-Image 2.1 pool, `--sigmas
+qwen-image-2.1-turbo`. Both Euler, CFG 1, 8 steps, `--backend vulkan1`
+(`test-reports/desktop-rtx3060-1204-{qturbo,krea,krea1024,qtedit}.log`).
+
+| Run | encode | sample | decode | Wall | Exit |
+| --- | --- | --- | --- | --- | --- |
+| Qwen 2.1 Turbo 256x256, 1st run | 5.24 s | 3.39 s | 0.78 s | 14.3 s | **139** |
+| Qwen 2.1 Turbo 256x256, 10 reruns (5 cold shader cache) | | | | | 0 |
+| Qwen 2.1 Turbo 512x512 edit (`-r` + mmproj) | 4.27 s | 10.14 s | 2.08 s | 18.5 s | 0 |
+| Krea 2 Turbo 256x256 | 1.75 s | 8.00 s | | 11.5 s | 0 |
+| Krea 2 Turbo 1024x1024 | 1.87 s | 67.96 s | 4.58 s | 75.8 s | 0 |
+
+All images right (apple; green-apple edit; lighthouse at sunset). Krea 2 at
+1024x1024 stays entirely on `Vulkan1` (DiT 7090 MiB, encoder 4076 MiB, VAE
+242 MiB).
+
+The exit-139 run is the second NVIDIA driver crash at process exit, again
+after `1/1 images saved`: the crashing thread is the driver's own shader
+compiler (`libnvidia-gpucomp.so.620.70.10`, started from
+`libnvidia-glcore`/`libnvidia-glvkspirv`) while the main thread is in the
+driver's exit teardown (`libGLX_nvidia.so.0`). Both crashes were the first
+run of a model on this engine (the second while a `-j8` engine build loaded
+the CPU); 0 of 10 reruns crashed.
 
 ## Checklist for a new machine or release
 
