@@ -26,10 +26,11 @@
 # other way. If a NEW "undefined symbol" appears on some target, add that one
 # specific lib here rather than blanket-stripping.
 #
-# Prereq: src-tauri/binaries/engine/ must be the prebuilt Vulkan engine bundle
-# (sd-cli + all sibling .so files). Populate it with the pinned, known-good
-# revision by running ./scripts/fetch-engine.sh first — do NOT hand-place an
-# arbitrary build (an older engine silently broke FLUX; see that script's header).
+# Prereq: src-tauri/binaries/engine/ must be the Vulkan engine bundle (sd-cli +
+# all sibling .so files). Populate it with the pinned, known-good revision by
+# running ./scripts/build-engine.sh first — do NOT hand-place an arbitrary build
+# (an older engine silently broke FLUX, and upstream's own Linux builds now need
+# glibc 2.43; see that script's header).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

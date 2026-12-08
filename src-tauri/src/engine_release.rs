@@ -9,13 +9,13 @@
 use serde::{Deserialize, Serialize};
 
 /// Tag of the engine bundled in this MuchAI build. Kept in sync with
-/// `ENGINE_TAG` in `scripts/fetch-engine.sh` by `builtin_tag_matches_fetch_script`.
+/// `ENGINE_TAG` in `scripts/build-engine.sh` by `builtin_tag_matches_build_script`.
 ///
 /// The engine's `--version` banner reports only the commit, never the build
 /// number, so "is the release newer than what I am running?" cannot be answered
 /// from the binary alone. Without this constant the app would believe the
 /// built-in engine is build 0 and offer an update it already has.
-pub const BUILTIN_ENGINE_TAG: &str = "master-1017-be48649";
+pub const BUILTIN_ENGINE_TAG: &str = "master-1204-682da3a";
 
 /// A parsed `master-<build>-<sha>` release tag.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,7 +67,7 @@ pub struct ReleaseAsset {
     pub size: u64,
     /// Lowercase hex SHA-256 from GitHub's per-asset `digest` field, with the
     /// `sha256:` prefix stripped. GitHub publishing this is why the updater
-    /// needs no hardcoded hash, unlike `scripts/fetch-engine.sh`.
+    /// needs no hardcoded hash for downloaded builds.
     pub sha256: Option<String>,
 }
 
@@ -354,21 +354,21 @@ mod tests {
     /// script Rust cannot read at runtime. Bumping the pin without bumping the
     /// constant would make the app offer an update it already has.
     #[test]
-    fn builtin_tag_matches_fetch_script() {
-        let script = include_str!("../../scripts/fetch-engine.sh");
+    fn builtin_tag_matches_build_script() {
+        let script = include_str!("../../scripts/build-engine.sh");
         let assignments: Vec<&str> =
             script.lines().filter_map(|l| l.trim().strip_prefix("ENGINE_TAG=")).collect();
         assert_eq!(
             assignments.len(),
             1,
-            "expected exactly one ENGINE_TAG= assignment in scripts/fetch-engine.sh — \
+            "expected exactly one ENGINE_TAG= assignment in scripts/build-engine.sh — \
              with more than one, bash's last-assignment-wins semantics make it ambiguous \
              which value is actually effective, found {assignments:?}"
         );
         let want = assignments[0].trim().trim_matches('"');
         assert_eq!(
             BUILTIN_ENGINE_TAG, want,
-            "BUILTIN_ENGINE_TAG is stale — bump it whenever ENGINE_TAG in scripts/fetch-engine.sh changes"
+            "BUILTIN_ENGINE_TAG is stale — bump it whenever ENGINE_TAG in scripts/build-engine.sh changes"
         );
     }
 

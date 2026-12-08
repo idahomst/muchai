@@ -33,13 +33,15 @@ it lists the machines, the safety rules, the smoke test and the checklist.
 
 ## Building
 
-- Engine is git-ignored; fetch the pinned build with `./scripts/fetch-engine.sh`.
+- Engine is git-ignored; build the pinned revision with `./scripts/build-engine.sh`
+  (Docker, `ubuntu:24.04`). Upstream's prebuilt Linux engines need glibc 2.43 and
+  do not run on Debian 13 / Ubuntu 24.04, so we do not download them.
 - AppImage: `./scripts/build-appimage.sh`. Build releases on Debian/Ubuntu-based
   machines, not on rolling distros (bundled system libs would be too new).
 
 ## Release flow
 
-`scripts/fetch-engine.sh` (pull the stable-diffusion.cpp engine) → run the release
+`scripts/build-engine.sh` (build the stable-diffusion.cpp engine) → run the release
 checklist in `docs/hardware-testing.md` → `scripts/build-appimage.sh` (build the
 AppImage) → create the GitHub release from the built artifact. This is a visible,
 hard-to-reverse action (public release) — confirm with the user before publishing,

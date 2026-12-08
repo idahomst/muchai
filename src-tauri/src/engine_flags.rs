@@ -14,7 +14,7 @@
 //!
 //! What this cannot do: `--help` tells you which flags *parse*, never which
 //! values are *correct*. A build that accepts every flag and emits garbage
-//! passes this gate. See the yellow-square note in `scripts/fetch-engine.sh`.
+//! passes this gate. See the yellow-square note in `scripts/build-engine.sh`.
 
 use std::collections::BTreeSet;
 

@@ -4,7 +4,8 @@ MuchAI is tested on several machines by separate Claude Code sessions that share
 this repo through git. Each session runs checks on its own hardware and records
 the result here. Pull before you start, commit and push when you finish.
 
-The engine is whatever `scripts/fetch-engine.sh` pins (`ENGINE_TAG`). Engines
+The engine is whatever `scripts/build-engine.sh` pins (`ENGINE_TAG`); it is
+built from source in an `ubuntu:24.04` container (needs Docker). Engines
 change between test runs, so every result heading names the one it ran on.
 
 ## Machines
@@ -24,7 +25,7 @@ change between test runs, so every result heading names the one it ran on.
 
 ## Smoke test
 
-Run from the repo root after `./scripts/fetch-engine.sh`. Replace the paths
+Run from the repo root after `./scripts/build-engine.sh`. Replace the paths
 with models installed on that machine (`~/.local/share/muchai/models/`).
 
 ```
@@ -48,7 +49,8 @@ for sampling, and whether the image looks right. For a crash, add the top of
 What this release changes, and so what the checklist's "release-specific"
 items mean right now:
 
-- Engine `master-1017-be48649` (FLUX.3 segmented-execution fix, #2224).
+- Engine `master-1204-682da3a`, built from source by `scripts/build-engine.sh`
+  (upstream's own Linux builds now need glibc 2.43).
 - Qwen-Image 2.1 and Flux.3 klein support (recipes `qwen-image-2.1`, `flux3`).
   Both generate and edit: the reference image is optional.
 - Catalog: Flux.3 klein UD-Q4_K_XL and Q8_0, Qwen-Image 2.1 Q4_K_M and Q8_0.
@@ -167,12 +169,42 @@ Flux.3 at 1024x1024 stays entirely on `Vulkan1` (auto-fit: `--backend "vulkan1"`
 The user tested the 1.7.1 AppImage built on engine 1015: Flux.3 klein and
 Qwen-Image 2.1 both generate and edit in the app.
 
+### Desktop, RTX 3060 (2026-12-08, engine master-1204-682da3a, self-built)
+
+First engine built by `scripts/build-engine.sh` (ubuntu:24.04 container,
+6 min 39 s on the i7-12700; highest GLIBC symbol needed: 2.38). `--help`
+dropped 32 flags MuchAI never emitted (PhotoMaker, IP-Adapter, PuLID,
+`--skip-layers`/`--slg-scale`, `--high-noise-*`, `--increase-ref-index`,
+`--timestep-shift`, ...) and gained `--max-ram`, `--autodl`, the DGL
+`--script` options and others; every flag MuchAI emits is still declared.
+Every run used `--backend vulkan1`, 256x256, 4 steps, Euler
+(`test-reports/desktop-rtx3060-1204-*.log`).
+
+| Run | encode | sample | Wall | Exit |
+| --- | --- | --- | --- | --- |
+| Z-Image Turbo Q8_0 (user-added model), CFG 1 | 2.29 s | 6.75 s | 10.8 s | 0 |
+| Flux.3 klein UD-Q4_K_XL, CFG 1 | 1.64 s | 4.05 s | 6.8 s | 0 |
+| Qwen-Image 2.1 Q4_K_M edit (`-r` + mmproj), CFG 4, 1st run | | | 18 s | **139** |
+| same, 2nd run | 3.61 s | 3.35 s | | 0 |
+| Qwen-Image 2.1 Q4_K_M text-to-image, CFG 4 | | | | 0 |
+| same edit, CFG 1; and twice with an empty `__GL_SHADER_DISK_CACHE_PATH` | | | | 0 |
+
+All images look right (apple prompts; the edit turned the apple green).
+
+The one crash (exit 139, SIGSEGV) came **after** `1/1 images saved`: the log
+ends with `NVVM compilation failed: 3`, and `coredumpctl` puts it in the NVIDIA
+driver's SPIR-V compiler thread (`libnvidia-glvkspirv.so.620.70.10` <-
+`libnvidia-glcore.so`), during process exit. The same command on the old
+engine (`master-1017-be48649`) exited 0. Not reproduced in 4 reruns,
+including 2 with a cold shader cache. If it recurs, MuchAI reports a failed
+generation even though the image was written.
+
 ## Checklist for a new machine or release
 
 Use models that suit the machine; the release-specific items come from
 "Current release" above.
 
-- [ ] `./scripts/fetch-engine.sh` succeeds (checksum matches)
+- [ ] `./scripts/build-engine.sh` succeeds (glibc floor check passes)
 - [ ] Smoke test at 256x256 / 4 steps
 - [ ] Same at 512x512 / 8 steps
 - [ ] A model larger than the machine's VRAM (or memory budget): record the

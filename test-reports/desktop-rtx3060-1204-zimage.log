@@ -1,0 +1,82 @@
+[V] version: stable-diffusion.cpp version master-1204-682da3a, commit 682da3a --- main.cpp:606
+ggml_vulkan: Found 2 Vulkan devices:
+ggml_vulkan: 0 = Intel(R) UHD Graphics 770 (ADL-S GT1) (Intel open-source Mesa driver) | uma: 1 | rebar: 1 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 65536 | int dot: 0 | matrix cores: none
+ggml_vulkan: 1 = NVIDIA GeForce RTX 3060 (NVIDIA) | uma: 0 | rebar: 0 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 49152 | int dot: 0 | matrix cores: KHR_coopmat
+load_backend: loaded Vulkan backend from ~/g/mst/muchai/src-tauri/binaries/engine/libggml-vulkan.so
+load_backend: loaded CPU backend from ~/g/mst/muchai/src-tauri/binaries/engine/libggml-cpu-alderlake.so
+[V] System Info: 
+   SSE3 = 1 |    SSSE3 = 1 |    AVX = 1 |    AVX_VNNI = 1 |    AVX2 = 1 |    F16C = 1 |    FMA = 1 |    BMI2 = 1 |    OPENMP = 1 |    REPACK = 1 |  --- main.cpp:607
+[V] parse '~/.local/share/muchai/models/model-b852e22c-b9f8-4f77-a83c-98482a7c8eec/z-image-turbo-Q8_0.gguf' using gguf format, prefix = '' --- model_loader.cpp:224
+[V] GGUF v3, tensor_count=453, metadata_kv_count=3 --- gguf_reader_ext.h:224
+[I] Detected model family: Z-Image (z-image-turbo-Q8_0.gguf) --- generation.cpp:139
+[V] parse '~/.local/share/muchai/models/model-b852e22c-b9f8-4f77-a83c-98482a7c8eec/z-image-turbo-Q8_0.gguf' using gguf format, prefix = '' --- model_loader.cpp:224
+[V] GGUF v3, tensor_count=453, metadata_kv_count=3 --- gguf_reader_ext.h:224
+[V] Initializing backend: Vulkan1 --- ggml_extend_backend.cpp:463
+[V] z_image: num_layers = 30, num_refiner_layers = 2, hidden_size = 3840, num_heads = 30, num_kv_heads = 30, in_channels = 16, out_channels = 16 --- z_image.hpp:118
+[I] conv2d direct auto: Vulkan1 -> on (probe: im2col 0.187 ms, direct 0.086 ms) --- conv_direct.cpp:82
+[I] conv3d direct auto: Vulkan1 -> on (probe: im2col 0.254 ms, direct 0.224 ms) --- conv_direct.cpp:82
+[I] Diffusion model weights: 6891.46 MiB --- model_runtime.cpp:502
+[V] parse '~/.local/share/muchai/models/shared/z-image/Qwen3-4B-Instruct-2507-Q4_K_M.gguf' using gguf format, prefix = '' --- model_loader.cpp:224
+[V] GGUF v3, tensor_count=398, metadata_kv_count=42 --- gguf_reader_ext.h:224
+[V] llm: num_layers = 36, vocab_size = 151936, hidden_size = 2560, intermediate_size = 9728 --- llm.hpp:460
+[I] flash attention auto: Vulkan1 -> on (Vulkan NVIDIA RTX) --- flash_attn.cpp:83
+[I] Conditioner model weights: 2375.91 MiB --- model_runtime.cpp:502
+[V] parse '~/.local/share/muchai/models/shared/z-image/ae.safetensors' using safetensors format, prefix = '' --- model_loader.cpp:230
+[I] using VAE for encoding / decoding --- component_builders.cpp:187
+[V] vae decoder: ch = 128 --- auto_encoder_kl.hpp:529
+[I] VAE weights: 160.00 MiB --- model_runtime.cpp:502
+[V] auto-fit plan: 3 models, 3 phases, 23344.84 MiB RAM for weights --- run_plan.cpp:77
+[V]   Vulkan0: available weight/compute budget 13792.00 MiB --- run_plan.cpp:79
+[V]   Vulkan1: available weight/compute budget 11646.69 MiB --- run_plan.cpp:79
+[V]   load_dit: 6891.46 MiB params, compute Vulkan1, params Vulkan1 --- run_plan.cpp:85
+[V]   load_text_encoder: 2375.91 MiB params, compute Vulkan1, params Vulkan1 --- run_plan.cpp:85
+[V]   load_vae: 160.00 MiB params, compute Vulkan1, params Vulkan1 --- run_plan.cpp:85
+[V]   phase encode_prompt: load_text_encoder --- run_plan.cpp:98
+[V]   phase sample: load_dit --- run_plan.cpp:98
+[V]   phase vae_decode: load_vae --- run_plan.cpp:98
+[V] parse '<|im_start|>user\na red apple on a table<|im_end|>\n<|im_start|>assistant\n' to [['<|im_start|>user\n', 1], ['a red apple on a table', 1], ['<|im_end|>\n<|im_start|>assistant\n', 1], ] --- llm_conditioner.cpp:344
+[V] split prompt "<|im_start|>user\n" to 3 tokens ["<|im_start|>", "user", "Ċ", ] --- bpe_tokenizer.cpp:245
+[V] split prompt "a red apple on a table" to 6 tokens ["a", "Ġred", "Ġapple", "Ġon", "Ġa", "Ġtable", ] --- bpe_tokenizer.cpp:245
+[V] split prompt "<|im_end|>\n<|im_start|>assistant\n" to 5 tokens ["<|im_end|>", "Ċ", "<|im_start|>", "assistant", "Ċ", ] --- bpe_tokenizer.cpp:245
+[V] qwen3 build cached graph cut plan done (taking 2 ms) --- ggml_graph_cut.cpp:1032
+[I] loading 386/398 tensors from ~/.local/share/muchai/models/shared/z-image/Qwen3-4B-Instruct-2507-Q4_K_M.gguf --- model_loader.cpp:1212
+
+[I] loading tensors completed, taking 1.10s (read: 0.80s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.13s) --- model_loader.cpp:1476
+[V] model manager prepared params backend buffers (2314.97 MB, 386 tensors, 3 blocks, VRAM) on Vulkan1 --- model_manager.cpp:756
+[V] qwen3 compute buffer size: 1.31 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] qwen3 compute buffer size: 0.02 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+[V] conditioning cache stored (1/4) --- conditioning_cache.h:131
+[V] free compute buffer: 1.31 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 0.02 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] encode_prompt completed in 2.29 s --- executor.cpp:249
+[I] running in FLOW mode --- denoising_parameterization.cpp:67
+[I] get_sigmas with discrete scheduler --- denoiser.hpp:1132
+[I] sampling started: method=euler, steps=4 --- sampling.cpp:59
+[V] z_image build cached graph cut plan done (taking 2 ms) --- ggml_graph_cut.cpp:1032
+[I] loading 452/453 tensors from ~/.local/share/muchai/models/model-b852e22c-b9f8-4f77-a83c-98482a7c8eec/z-image-turbo-Q8_0.gguf --- model_loader.cpp:1212
+
+[I] loading tensors completed, taking 3.15s (read: 2.60s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.35s) --- model_loader.cpp:1476
+[V] model manager prepared params backend buffers (6891.44 MB, 452 tensors, 7 blocks, VRAM) on Vulkan1 --- model_manager.cpp:756
+[V] z_image compute buffer size: 38.96 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] z_image compute buffer size: 0.49 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+
+
+[V] free compute buffer: 38.96 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 0.49 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] sample completed in 6.75 s --- executor.cpp:249
+[V] VAE decode tile size: 256x256 pixels (32x32 latent) --- vae.hpp:331
+[V] num tiles : 1, 1  --- tiling.cpp:191
+[V] processing 1 tiles --- tiling.cpp:192
+[V] vae build cached graph cut plan done (taking 0 ms) --- ggml_graph_cut.cpp:1032
+[I] loading 138/244 tensors from ~/.local/share/muchai/models/shared/z-image/ae.safetensors --- model_loader.cpp:1212
+
+[I] loading tensors completed, taking 0.20s (read: 0.06s, memcpy: 0.00s, convert: 0.01s, copy_to_backend: 0.00s) --- model_loader.cpp:1476
+[V] model manager prepared params backend buffers ( 94.57 MB, 138 tensors, 1 blocks, VRAM) on Vulkan1 --- model_manager.cpp:756
+[V] vae compute buffer size: 160.00 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] vae compute buffer size: 0.07 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+
+[V] free compute buffer: 160.00 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 0.07 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] vae_decode completed in 624.10 ms --- executor.cpp:249
+[I] save result image 0 to '/tmp/smoke/zimage.png' (success) --- main.cpp:480
+[I] 1/1 images saved --- main.cpp:556

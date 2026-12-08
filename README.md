@@ -90,7 +90,7 @@ Prerequisites: a [Rust toolchain](https://www.rust-lang.org/tools/install),
 
 ```bash
 npm install
-bash scripts/fetch-engine.sh   # downloads the pinned stable-diffusion.cpp engine
+bash scripts/build-engine.sh   # builds the pinned stable-diffusion.cpp engine (needs Docker)
 npm run tauri dev              # run in development
 # or build a release AppImage:
 bash scripts/build-appimage.sh

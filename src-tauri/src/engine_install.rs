@@ -1,7 +1,7 @@
 //! Downloading, verifying and installing an engine release.
 //!
 //! The store is `~/.local/share/muchai/engines/<tag>/`, holding the extracted
-//! archive much as `scripts/fetch-engine.sh` lays it out: `sd-cli` plus its
+//! archive much as `scripts/build-engine.sh` lays it out: `sd-cli` plus its
 //! sibling `.so` files, ~118 MB. (The script additionally deletes `sd-server`;
 //! extraction here keeps it, so the store is slightly larger than `binaries/`.)
 //!
@@ -198,7 +198,7 @@ pub fn verify_hash(path: &Path, expected: Option<&str>) -> Result<(), String> {
 /// directory — the `.part` file is *renamed* into the archive rather than
 /// copied, so those two are one file. Measured against the pinned asset: 45.0 MB
 /// compressed, 117.8 MB extracted (`src-tauri/binaries/engine`, plus ~1.4 MB for
-/// the `sd-server` that `fetch-engine.sh` deletes and extraction here keeps), so
+/// the `sd-server` that `build-engine.sh` deletes and extraction here keeps), so
 /// extraction is ~2.6× and the peak is ~3.7×. 5× leaves real slack for an asset
 /// that compresses better or ships more files; 4× left only ~9%, which is not
 /// enough margin to be worth the ~45 MB saved on a guard this coarse.
@@ -374,14 +374,14 @@ fn finish_install(root: &Path, tag: &str) -> Result<String, String> {
 
     let finish = || -> Result<String, String> {
         // sd-server ships in the archive and MuchAI never spawns it; ~1.4 MB of
-        // dead weight per install. fetch-engine.sh drops it for the same reason.
+        // dead weight per install. build-engine.sh drops it for the same reason.
         let _ = std::fs::remove_file(staging.join("sd-server"));
 
         // Belt and braces on the executable bit. Extraction preserves the mode
         // recorded in the archive, but an archive built on a filesystem that
         // does not carry the bit would produce an engine that cannot be
         // spawned — and validation below is the first thing that would try.
-        // fetch-engine.sh chmods for the same reason.
+        // build-engine.sh chmods for the same reason.
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
