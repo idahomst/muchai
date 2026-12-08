@@ -13,7 +13,7 @@
   --border: #314049;          /* default hairline */
   --border-strong: #3e505a;   /* hover/focus edge, dividers */
   --border-subtle: rgba(255,255,255,.06);
-  /* ---- Accent (violet — primary action + selected state ONLY) ---- */
+  /* ---- Accent (Golden Yellow dark, Antwerp Blue light — primary action + selected state ONLY) ---- */
   --accent: #f3a257;                     /* Golden Yellow (Wada 140); dark text on it */
   --accent-bright: #f7b97c;
   --accent-tint: rgba(243,162,87,.16);   /* legacy name; == accent-soft */
@@ -21,7 +21,7 @@
   --on-accent: #161d21;
   --link: #5fb4cf;                       /* text links and actions (Antwerp Blue, lightened) */
   /* ---- Status ---- */
-  --danger: #e5484d;
+  --danger: #f2777a;          /* AA on bg, surface and card */
   --danger-soft: #ff8f92;
   --danger-bg: rgba(180,40,40,.85);
   --danger-tint: rgba(229,72,77,.15);
@@ -30,6 +30,7 @@
   --success: #3fb950;
   /* ---- Overlays (sit on dark image pixels — unchanged in light) ---- */
   --overlay: rgba(0,0,0,.6);
+  --on-overlay: #fff;         /* labels on the scrim over an image; never follows the theme */
   --overlay-soft: rgba(0,0,0,.2);
   --backdrop: rgba(0,0,0,.55);
   /* ---- Image matte (framing area behind a result; subtle checker) ---- */
@@ -99,7 +100,7 @@ button {
 }
 button:hover { border-color: var(--border-strong); }
 
-/* Keyboard focus ring — violet, only for keyboard users. */
+/* Keyboard focus ring — accent colour, only for keyboard users. */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---- Button variants (cross-cutting; consumed by later phases) ---- */

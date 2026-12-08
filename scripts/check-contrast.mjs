@@ -22,10 +22,26 @@ function block(selectorRe) {
 const dark = block(/:root\s*\{([^}]*)\}/);
 const light = { ...dark, ...block(/:root\[data-theme="light"\]\s*\{([^}]*)\}/) };
 
-function luminance(hex) {
-  const h = hex.replace("#", "");
-  const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255)
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const RGBA = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/i;
+
+// A colour value as [r, g, b] in 0..255 plus alpha, or null if unparseable.
+function parse(v) {
+  if (!v) return null;
+  if (HEX.test(v)) {
+    const h = v.slice(1);
+    const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
+    return { rgb: [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)), a: 1 };
+  }
+  const m = v.match(RGBA);
+  return m ? { rgb: [+m[1], +m[2], +m[3]], a: +m[4] } : null;
+}
+// Composite a translucent colour over an opaque one.
+function over(top, base) {
+  return top.rgb.map((c, i) => c * top.a + base[i] * (1 - top.a));
+}
+function luminance(rgb) {
+  const [r, g, b] = rgb.map((c) => c / 255)
     .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
@@ -34,26 +50,33 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+// [foreground, background, base]: a translucent background is composited over
+// its base (a token name or a literal hex) before measuring.
 const PAIRS = [
-  ...["text", "text-muted", "text-faint", "link", "warn"].flatMap((fg) =>
+  ...["text", "text-muted", "text-faint", "link", "warn", "danger", "success"].flatMap((fg) =>
     ["bg", "surface", "card"].map((bg) => [fg, bg])),
-  ["accent", "bg"], ["accent", "surface"],
+  ["accent", "bg"], ["accent", "surface"], ["accent", "card"],
+  ["accent", "accent-soft", "card"],
   ["on-accent", "accent"], ["on-accent", "accent-bright"],
+  // Labels on the dark scrim over an image: any pixel can sit underneath.
+  ["on-overlay", "overlay", "matte"], ["on-overlay", "overlay", "#ffffff"],
 ];
 
 let failed = 0;
 for (const [theme, t] of [["dark", dark], ["light", light]]) {
-  for (const [fg, bg] of PAIRS) {
-    const a = t[fg], b = t[bg];
-    if (!a || !b || !/^#[0-9a-f]{3,6}$/i.test(a) || !/^#[0-9a-f]{3,6}$/i.test(b)) {
-      console.log(`FAIL ${theme.padEnd(5)} --${fg} on --${bg}: missing or not a hex colour (${a} / ${b})`);
+  for (const [fg, bg, base] of PAIRS) {
+    const label = `--${fg} on --${bg}${base ? ` over ${base.startsWith("#") ? base : `--${base}`}` : ""}`;
+    const a = parse(t[fg]), b = parse(t[bg]);
+    const under = base ? parse(base.startsWith("#") ? base : t[base]) : null;
+    if (!a || !b || a.a !== 1 || (b.a !== 1 && !under) || (base && (!under || under.a !== 1))) {
+      console.log(`FAIL ${theme.padEnd(5)} ${label}: missing or not a usable colour (${t[fg]} / ${t[bg]}${base ? ` / ${base}` : ""})`);
       failed++;
       continue;
     }
-    const c = contrast(a, b);
+    const c = contrast(a.rgb, b.a === 1 ? b.rgb : over(b, under.rgb));
     const ok = c >= AA;
     if (!ok) failed++;
-    console.log(`${ok ? "ok  " : "FAIL"} ${theme.padEnd(5)} --${fg} on --${bg}: ${c.toFixed(2)}`);
+    console.log(`${ok ? "ok  " : "FAIL"} ${theme.padEnd(5)} ${label}: ${c.toFixed(2)}`);
   }
 }
 if (failed) {

@@ -96,9 +96,9 @@
     width:58px; height:58px; flex:0 0 auto; cursor:pointer; background:none; position:relative; }
   .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
   .thumb:hover { border-color:var(--border-strong); }
-  /* Violet ring on the active thumb (matches focus rings elsewhere). */
+  /* Accent ring on the active thumb (matches focus rings elsewhere). */
   .thumb.selected { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
-  .idx { position:absolute; bottom:1px; left:1px; background:var(--overlay); color:var(--on-accent);
+  .idx { position:absolute; bottom:1px; left:1px; background:var(--overlay); color:var(--on-overlay);
     font-size:.55rem; line-height:1.3; border-radius:3px; padding:0 .25rem; }
   /* Dashed while there is nothing to show yet, so the slot reads as "reserved"
      rather than as an image that failed to load. */

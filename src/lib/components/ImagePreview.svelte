@@ -217,10 +217,10 @@
   .tool:disabled { opacity:.5; cursor:default; }
   .tool.danger:hover:not(:disabled) { color:var(--danger-soft); border-color:var(--danger); }
 
-  .ask { font-size:.75rem; background:var(--overlay); color:var(--on-accent);
+  .ask { font-size:.75rem; background:var(--overlay); color:var(--on-overlay);
     padding:.3rem .55rem; border-radius:8px; }
   .badge { position:absolute; top:14px; right:14px; font-size:.7rem; letter-spacing:.03em;
-    background:var(--overlay); color:var(--on-accent); padding:.25rem .55rem; border-radius:5px; }
+    background:var(--overlay); color:var(--on-overlay); padding:.25rem .55rem; border-radius:5px; }
   .err { position:absolute; bottom:.5rem; left:.5rem; right:.5rem; color:var(--danger-soft); font-size:.75rem;
     background:var(--overlay); padding:.3rem .5rem; border-radius:5px; }
   .empty { opacity:.55; text-align:center; padding:1rem; }
