@@ -3111,6 +3111,9 @@ mod tests {
         assert_eq!(sd3.vae_format.as_deref(), Some("sd3"));
         assert_eq!(sd3.prediction.as_deref(), Some("sd3_flow"));
 
+        let turbo = flags_for_family("qwen-image-2.1-turbo");
+        assert_eq!(turbo.sigmas.as_deref(), Some("qwen-image-2.1-turbo"), "catalog installs carry the schedule");
+        assert_eq!(flags_for_family("qwen-image-2.1").sigmas, None);
         let flux2 = flags_for_family("flux2");
         assert_eq!(flux2.vae_format.as_deref(), Some("flux2"));
         // flux2 pins the VAE format but leaves prediction to the engine — see

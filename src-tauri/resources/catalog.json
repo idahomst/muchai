@@ -144,6 +144,21 @@
       "recommended_vram_mb": 12288
     },
     {
+      "id": "qwen-image-2.1-turbo-q4km",
+      "name": "Qwen-Image 2.1 Turbo (GGUF Q4_K_M)",
+      "family": "qwen-image-2.1-turbo",
+      "license": "qwen-research",
+      "source_url": "https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF",
+      "diffusion": {
+        "url": "https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF/resolve/main/qwen-image-2.1-turbo-Q4_K_M.gguf",
+        "filename": "qwen-image-2.1-turbo-Q4_K_M.gguf",
+        "size_bytes": 4199565120
+      },
+      "shared": [],
+      "min_vram_mb": 8192,
+      "recommended_vram_mb": 12288
+    },
+    {
       "id": "flux3-klein-q8",
       "name": "Flux.3 klein (GGUF Q8_0)",
       "family": "flux3",
@@ -183,6 +198,21 @@
         "url": "https://huggingface.co/unsloth/Qwen-Image-2.1-GGUF/resolve/main/qwen-image-2.1-Q8_0.gguf",
         "filename": "qwen-image-2.1-Q8_0.gguf",
         "size_bytes": 7640860384
+      },
+      "shared": [],
+      "min_vram_mb": 10240,
+      "recommended_vram_mb": 16384
+    },
+    {
+      "id": "qwen-image-2.1-turbo-q8",
+      "name": "Qwen-Image 2.1 Turbo (GGUF Q8_0)",
+      "family": "qwen-image-2.1-turbo",
+      "license": "qwen-research",
+      "source_url": "https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF",
+      "diffusion": {
+        "url": "https://huggingface.co/unsloth/Qwen-Image-2.1-Turbo-GGUF/resolve/main/qwen-image-2.1-turbo-Q8_0.gguf",
+        "filename": "qwen-image-2.1-turbo-Q8_0.gguf",
+        "size_bytes": 7640860480
       },
       "shared": [],
       "min_vram_mb": 10240,

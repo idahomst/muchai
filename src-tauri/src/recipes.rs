@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 /// `family_defaults` below and with `catalog::validate`.
 pub const FAMILIES: &[&str] = &[
     "sd15", "sdxl", "sd3", "flux1", "flux1-kontext", "flux2", "flux3", "qwen-image",
-    "qwen-image-edit", "qwen-image-2.1", "z-image",
+    "qwen-image-edit", "qwen-image-2.1", "qwen-image-2.1-turbo", "z-image",
 ];
 
 /// True when models of this family are instruction editors — read off the
@@ -209,7 +209,7 @@ fn role_not(
 /// Built-in family recipes. `custom` is the manual-flow pseudo-family:
 /// diffusion required, everything else optional, no patterns, no defaults.
 pub fn recipes() -> Vec<ModelRecipe> {
-    vec![
+    let mut all = vec![
         ModelRecipe {
             family: "flux1",
             pool_family: "flux1",
@@ -583,7 +583,9 @@ pub fn recipes() -> Vec<ModelRecipe> {
                     ComponentRole::Diffusion,
                     true,
                     &["qwen-image-2.1", "qwen_image_2.1", "qwen-image-2_1", "qwen_image_2_1"],
-                    &["vae"],
+                    // Turbo files carry the same prefix; they are the turbo
+                    // recipe's, which needs a different sigma schedule.
+                    &["vae", "turbo"],
                 ),
                 role_not(
                     ComponentRole::Llm,
@@ -669,7 +671,38 @@ pub fn recipes() -> Vec<ModelRecipe> {
             sigmas: None,
             shared: vec![],
         },
-    ]
+    ];
+    let turbo = qwen_image_2_1_turbo(
+        all.iter().find(|r| r.family == "qwen-image-2.1").expect("qwen-image-2.1 recipe").clone(),
+    );
+    let at = all.iter().position(|r| r.family == "qwen-image-2.1").unwrap() + 1;
+    all.insert(at, turbo);
+    all
+}
+
+/// Qwen-Image 2.1 Turbo: the 2.1 stack (same encoder, vision tower and VAE,
+/// pooled with it) with distilled weights that need upstream's fixed 8-step
+/// schedule, `--sigmas qwen-image-2.1-turbo`. Derived from the 2.1 recipe so
+/// the two cannot drift apart.
+fn qwen_image_2_1_turbo(base: ModelRecipe) -> ModelRecipe {
+    let mut roles = base.roles;
+    for r in roles.iter_mut().filter(|r| r.role == ComponentRole::Diffusion) {
+        r.patterns = vec![
+            "qwen-image-2.1-turbo",
+            "qwen_image_2.1_turbo",
+            "qwen-image-2_1-turbo",
+            "qwen_image_2_1_turbo",
+        ];
+        r.exclude = vec!["vae"];
+    }
+    ModelRecipe {
+        family: "qwen-image-2.1-turbo",
+        pool_family: "qwen-image-2.1",
+        name: "Qwen-Image 2.1 Turbo",
+        sigmas: Some("qwen-image-2.1-turbo"),
+        roles,
+        ..base
+    }
 }
 
 /// Look up a recipe by family id.
@@ -749,6 +782,9 @@ pub fn family_defaults(family: &str, diffusion_filename: Option<&str>) -> Option
         "qwen-image-edit" => Some(d(20, 2.5, Sampler::Euler, 1024, 1024)),
         // unsloth's stable-diffusion.cpp example for the GGUF.
         "qwen-image-2.1" => Some(d(20, 6.0, Sampler::Euler, 1024, 1024)),
+        // Upstream's `qwen-image-21-turbo` recipe; the 8 steps are fixed by its
+        // sigma schedule (the recipe's `sigmas`), whatever `steps` says.
+        "qwen-image-2.1-turbo" => Some(d(8, 1.0, Sampler::Euler, 1024, 1024)),
         "z-image" => Some(d(8, 1.0, Sampler::Euler, 1024, 1024)),
         "sdxl" => Some(d(28, 7.0, Sampler::EulerA, 1024, 1024)),
         "sd15" => Some(d(20, 7.0, Sampler::EulerA, 512, 512)),
@@ -1412,6 +1448,53 @@ mod tests {
         }
     }
 
+    /// The Qwen-Image 2.1 encoder, vision tower and VAE filenames, as pooled.
+    fn qwen21_parts() -> Vec<String> {
+        vec![
+            "Qwen3VL-8B-Instruct-Q8_0.gguf".to_string(),
+            "mmproj-Qwen3VL-8B-Instruct-F16.gguf".to_string(),
+            "qwen_image_2.1_vae_bf16.safetensors".to_string(),
+        ]
+    }
+
+    #[test]
+    fn qwen_turbo_filename_detects_as_turbo() {
+        let mut files = qwen21_parts();
+        files.push("qwen-image-2.1-turbo-Q4_K_M.gguf".to_string());
+        let (r, d) = detect_best(&files).expect("detected");
+        assert_eq!(r.family, "qwen-image-2.1-turbo");
+        assert_eq!(d.get(ComponentRole::Diffusion), Some("qwen-image-2.1-turbo-Q4_K_M.gguf"));
+        // Alone, as a pasted URL is detected.
+        let (r, _) = detect_best(&["qwen-image-2.1-turbo-Q8_0.gguf".to_string()]).unwrap();
+        assert_eq!(r.family, "qwen-image-2.1-turbo");
+    }
+
+    #[test]
+    fn plain_qwen_21_still_detects_as_plain() {
+        let mut files = qwen21_parts();
+        files.push("qwen-image-2.1-Q4_K_M.gguf".to_string());
+        assert_eq!(detect_best(&files).unwrap().0.family, "qwen-image-2.1");
+        let (r, _) = detect_best(&["qwen-image-2.1-Q8_0.gguf".to_string()]).unwrap();
+        assert_eq!(r.family, "qwen-image-2.1");
+    }
+
+    /// Upstream's `qwen-image-21-turbo` server recipe: Euler, CFG 1, the fixed
+    /// 8-step schedule (`--sigmas qwen-image-2.1-turbo`), 1024x1024.
+    #[test]
+    fn qwen_turbo_recipe_and_defaults() {
+        let t = recipe_for("qwen-image-2.1-turbo").expect("turbo recipe must exist");
+        let base = recipe_for("qwen-image-2.1").unwrap();
+        assert!(t.edits_images);
+        assert_eq!(t.sigmas, Some("qwen-image-2.1-turbo"));
+        assert_eq!(base.sigmas, None, "the non-turbo model must not get the turbo schedule");
+        assert_eq!(required_roles(&t), required_roles(&base));
+        let files = |r: &ModelRecipe| r.shared.iter().map(|s| s.filename).collect::<Vec<_>>();
+        assert_eq!(files(&t), files(&base), "Turbo reuses the 2.1 encoders and VAE");
+        let d = family_defaults("qwen-image-2.1-turbo", None).unwrap();
+        assert_eq!((d.steps, d.cfg_scale, d.sampler, d.width, d.height), (8, 1.0, Sampler::Euler, 1024, 1024));
+        assert!(FAMILIES.contains(&"qwen-image-2.1-turbo"));
+    }
+
     /// Pooling elsewhere is deliberate and rare: it means "this family's shared
     /// parts are byte-identical to another's". Anything not on this list pooling
     /// somewhere other than its own name is a typo, not a decision.
@@ -1421,6 +1504,8 @@ mod tests {
             let expected = match r.family {
                 "qwen-image-edit" => "qwen-image",
                 "flux1-kontext" => "flux1",
+                "qwen-image-2.1-turbo" => "qwen-image-2.1",
+                "krea2" => "flux3",
                 f => f,
             };
             assert_eq!(
