@@ -117,21 +117,22 @@ pub fn run() {
     let gallery_dir = initial.gallery_dir.clone();
     // Once per install in practice: renames legacy `model-<uuid>` folders to
     // readable names (and updates history sidecars) before anything reads them.
-    let renamed = model_names::migrate_uuid_folders(
-        std::path::Path::new(&initial.models_dir),
-        std::path::Path::new(&gallery_dir),
-    );
-    for (old, new) in &renamed {
-        eprintln!("renamed model folder {old} -> {new}");
-    }
-    // The restored request must follow the rename (by id and by file path), or
-    // the app would start with no model, or one pointing at a missing file.
-    if model_names::remap_request(
-        &mut initial.last_request,
-        std::path::Path::new(&initial.models_dir),
-        &renamed,
-    ) {
-        let _ = config::save_config_to(&config::config_file_path(), &initial);
+    // Renames stay journaled until both the sidecars and the restored request
+    // have followed, so an interrupted run is finished on the next start.
+    let models_dir = std::path::PathBuf::from(&initial.models_dir);
+    let migration = model_names::migrate_uuid_folders(&models_dir, std::path::Path::new(&gallery_dir));
+    if !migration.moved.is_empty() {
+        for (old, new) in &migration.moved {
+            eprintln!("renamed model folder {old} -> {new}");
+        }
+        // The restored request must follow the rename (by id and by file
+        // path), or the app would start with no model, or one pointing at a
+        // missing file.
+        let config_done = !model_names::remap_request(&mut initial.last_request, &models_dir, &migration.moved)
+            || config::save_config_to(&config::config_file_path(), &initial).is_ok();
+        if migration.sidecars_done && config_done {
+            model_names::finish_migration(&models_dir);
+        }
     }
 
     tauri::Builder::default()
