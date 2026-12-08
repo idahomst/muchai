@@ -124,9 +124,13 @@ pub fn run() {
     for (old, new) in &renamed {
         eprintln!("renamed model folder {old} -> {new}");
     }
-    // The restored request must follow the rename, or the app would start with
-    // no model selected.
-    if model_names::remap_id(&mut initial.last_request.model_id, &renamed) {
+    // The restored request must follow the rename (by id and by file path), or
+    // the app would start with no model, or one pointing at a missing file.
+    if model_names::remap_request(
+        &mut initial.last_request,
+        std::path::Path::new(&initial.models_dir),
+        &renamed,
+    ) {
         let _ = config::save_config_to(&config::config_file_path(), &initial);
     }
 

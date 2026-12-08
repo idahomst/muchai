@@ -70,9 +70,10 @@ fn is_uuid_folder(name: &str) -> bool {
 /// `(old_id, new_id)` pairs that moved.
 ///
 /// Per folder: the manifest's `id` is rewritten first, then the folder renamed
-/// (the manifest is restored if the rename fails), then every gallery sidecar
-/// that pointed at the old id is updated. A folder that fails is logged and
-/// left as it was; the others still move. Never panics: this runs at startup.
+/// (the manifest is restored if the rename fails). Then every gallery sidecar
+/// that pointed at a moved folder, by id or by file path, is updated. A folder
+/// that fails is logged and left as it was; the others still move. Never
+/// panics: this runs at startup.
 pub fn migrate_uuid_folders(models_dir: &Path, gallery_dir: &Path) -> Vec<(String, String)> {
     let Ok(entries) = std::fs::read_dir(models_dir) else { return Vec::new() };
     let mut olds: Vec<String> = entries
@@ -86,15 +87,62 @@ pub fn migrate_uuid_folders(models_dir: &Path, gallery_dir: &Path) -> Vec<(Strin
     let mut moved = Vec::new();
     for old in olds {
         match migrate_one(models_dir, &old) {
-            Ok(Some(new)) => {
-                rewrite_sidecars(gallery_dir, &old, &new);
-                moved.push((old, new));
-            }
+            Ok(Some(new)) => moved.push((old, new)),
             Ok(None) => {}
             Err(e) => eprintln!("model folder migration: leaving {old} as it is: {e}"),
         }
     }
+    if !moved.is_empty() {
+        rewrite_sidecars(gallery_dir, models_dir, &moved);
+    }
     moved
+}
+
+/// Make a saved request follow renamed folders: its `model_id`, and the file
+/// paths in its `model` (a request run from history has no id, only paths).
+/// True when anything changed.
+pub fn remap_request(
+    req: &mut crate::types::GenerationRequest,
+    models_dir: &Path,
+    moved: &[(String, String)],
+) -> bool {
+    let mut changed = remap_id(&mut req.model_id, moved);
+    if let Ok(mut v) = serde_json::to_value(&req.model) {
+        if remap_value_paths(&mut v, models_dir, moved) {
+            if let Ok(m) = serde_json::from_value(v) {
+                req.model = m;
+                changed = true;
+            }
+        }
+    }
+    changed
+}
+
+/// `path` re-rooted from a moved folder to its new name, if it lies inside one.
+/// Compared by path component, so `model-<uuid>-x/` is not inside `model-<uuid>/`.
+fn remap_path(path: &str, models_dir: &Path, moved: &[(String, String)]) -> Option<String> {
+    let p = Path::new(path);
+    moved.iter().find_map(|(old, new)| {
+        let rest = p.strip_prefix(models_dir.join(old)).ok()?;
+        Some(models_dir.join(new).join(rest).to_string_lossy().into_owned())
+    })
+}
+
+/// Apply `remap_path` to every string inside `v`. True when any changed.
+fn remap_value_paths(v: &mut serde_json::Value, models_dir: &Path, moved: &[(String, String)]) -> bool {
+    use serde_json::Value;
+    match v {
+        Value::String(s) => match remap_path(s, models_dir, moved) {
+            Some(n) => {
+                *s = n;
+                true
+            }
+            None => false,
+        },
+        Value::Array(a) => a.iter_mut().fold(false, |c, x| remap_value_paths(x, models_dir, moved) | c),
+        Value::Object(o) => o.values_mut().fold(false, |c, x| remap_value_paths(x, models_dir, moved) | c),
+        _ => false,
+    }
 }
 
 /// Point a saved model id at its folder's new name. True when it changed.
@@ -126,10 +174,11 @@ fn migrate_one(models_dir: &Path, old: &str) -> Result<Option<String>, String> {
     Ok(Some(new))
 }
 
-/// Point every top-level `*.json` sidecar whose `request.model_id` is `old` at
-/// `new`. Edited as untyped JSON so fields this build does not know survive;
-/// sidecars that do not match are not rewritten at all.
-fn rewrite_sidecars(gallery_dir: &Path, old: &str, new: &str) {
+/// Point every top-level `*.json` sidecar at the moved folders: a
+/// `request.model_id` naming one, and file paths in `request.model` inside one.
+/// Edited as untyped JSON so fields this build does not know survive; sidecars
+/// that need no change are not rewritten at all.
+fn rewrite_sidecars(gallery_dir: &Path, models_dir: &Path, moved: &[(String, String)]) {
     let Ok(entries) = std::fs::read_dir(gallery_dir) else { return };
     for path in entries.flatten().map(|e| e.path()) {
         if path.extension().and_then(|e| e.to_str()) != Some("json") {
@@ -137,17 +186,22 @@ fn rewrite_sidecars(gallery_dir: &Path, old: &str, new: &str) {
         }
         let Ok(text) = std::fs::read_to_string(&path) else { continue };
         let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
-        if v["request"]["model_id"].as_str() != Some(old) {
+        let mut changed = false;
+        let old_id = v["request"]["model_id"].as_str().map(str::to_string);
+        if let Some((_, new)) = moved.iter().find(|(old, _)| Some(old) == old_id.as_ref()) {
+            v["request"]["model_id"] = serde_json::Value::String(new.clone());
+            changed = true;
+        }
+        if let Some(model) = v.get_mut("request").and_then(|r| r.get_mut("model")) {
+            changed |= remap_value_paths(model, models_dir, moved);
+        }
+        if !changed {
             continue;
         }
-        v["request"]["model_id"] = serde_json::Value::String(new.to_string());
-        match serde_json::to_string_pretty(&v) {
-            Ok(s) => {
-                if let Err(e) = std::fs::write(&path, s) {
-                    eprintln!("model folder migration: could not update {}: {e}", path.display());
-                }
-            }
-            Err(e) => eprintln!("model folder migration: could not update {}: {e}", path.display()),
+        let written = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())
+            .and_then(|s| std::fs::write(&path, s).map_err(|e| e.to_string()));
+        if let Err(e) = written {
+            eprintln!("model folder migration: could not update {}: {e}", path.display());
         }
     }
 }
@@ -269,6 +323,54 @@ mod tests {
         assert_eq!(v["extra_future_field"], 7, "fields this build does not know survive");
         assert_eq!(std::fs::read(&other).unwrap(), other_before, "unrelated sidecars are byte-identical");
         let _ = (std::fs::remove_dir_all(&models), std::fs::remove_dir_all(&gallery));
+    }
+
+    /// A history item loaded with "Load" is saved with `model_id: null` and the
+    /// literal file paths of the model, so the paths must follow the folder.
+    #[test]
+    fn migration_rewrites_model_paths_in_sidecars() {
+        let (models, gallery) = (tmp("mig-path-m"), tmp("mig-path-g"));
+        write_model(&models, UUID_A, "Fox Model");
+        let m = models.display();
+        let side = gallery.join("c.json");
+        std::fs::write(&side, format!(
+            r#"{{"id":"c","image_path":"/g/c.png","created_at_unix":1,
+                "request":{{"model_id":null,"model":{{"type":"multi_file",
+                  "diffusion_model":"{m}/{UUID_A}/x.gguf",
+                  "vae":"{m}/shared/z-image/ae.safetensors"}}}}}}"#
+        )).unwrap();
+
+        migrate_uuid_folders(&models, &gallery);
+
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&side).unwrap()).unwrap();
+        assert_eq!(v["request"]["model"]["diffusion_model"], format!("{m}/fox-model/x.gguf"));
+        assert_eq!(v["request"]["model"]["vae"], format!("{m}/shared/z-image/ae.safetensors"));
+        assert!(v["request"]["model_id"].is_null());
+        let _ = (std::fs::remove_dir_all(&models), std::fs::remove_dir_all(&gallery));
+    }
+
+    #[test]
+    fn remap_request_follows_the_id_and_the_paths() {
+        use crate::types::{GenerationRequest, ModelComponents, ModelRef};
+        let models = Path::new("/m");
+        let moved = vec![(UUID_A.to_string(), "fox".to_string())];
+        let mut req = GenerationRequest::default();
+        req.model = ModelRef::MultiFile(ModelComponents {
+            diffusion_model: format!("/m/{UUID_A}/x.gguf"),
+            llm: Some("/m/shared/z-image/q.gguf".into()),
+            ..Default::default()
+        });
+        assert!(remap_request(&mut req, models, &moved));
+        match &req.model {
+            ModelRef::MultiFile(c) => {
+                assert_eq!(c.diffusion_model, "/m/fox/x.gguf");
+                assert_eq!(c.llm.as_deref(), Some("/m/shared/z-image/q.gguf"));
+            }
+            other => panic!("{other:?}"),
+        }
+        let mut single = GenerationRequest::default();
+        single.model = ModelRef::SingleFile { path: format!("/m/{UUID_A}-not-it/x.gguf") };
+        assert!(!remap_request(&mut single, models, &moved), "a prefix match must stop at a path separator");
     }
 
     #[test]
