@@ -4,7 +4,7 @@
   import type { GenDefaults } from "../types";
   import { recommendedSettings, setSettings } from "../api";
   import { HELP } from "../helpText";
-  import { sizeLabel, seedLabel, numLabel, sizeFromPicture, SIZE_PRESETS } from "../workspace";
+  import { sizeLabel, seedLabel, numLabel, sizeFromPicture, SIZE_PRESETS, parseSeed } from "../workspace";
   import NumberStepper from "./NumberStepper.svelte";
   import ChipPopover from "./ChipPopover.svelte";
 
@@ -53,6 +53,13 @@
   // ⟳ pins a fresh concrete seed (reproducible), unlike the -1 "random each
   // run" sentinel.
   function randomizeSeed() { $request.seed = Math.floor(Math.random() * 1_000_000_000); }
+  // The typed seed counts as soon as it parses, so Ctrl+Enter mid-typing and
+  // an outside click (which closes the popover before the field blurs) both
+  // keep it. Only an empty field waits for commit, where it becomes -1.
+  function onSeedInput(e: Event) {
+    const n = parseSeed((e.currentTarget as HTMLInputElement).value);
+    if (n !== null) $request.seed = n;
+  }
   // Clearing the field would leave the store non-numeric; empty → -1.
   function onSeedCommit(e: Event) {
     const raw = (e.currentTarget as HTMLInputElement).value;
@@ -155,7 +162,7 @@
 {:else if open === "seed" && anchors.seed}
   <ChipPopover anchor={anchors.seed} label="Seed" onclose={close}>
     <div class="num">
-      <input class="val" id="seed" type="number" aria-label="Seed" value={$request.seed} onchange={onSeedCommit} />
+      <input class="val" id="seed" type="number" aria-label="Seed" value={$request.seed} oninput={onSeedInput} onchange={onSeedCommit} />
       <button type="button" class="stp" title="Randomize seed" aria-label="Randomize seed" onclick={randomizeSeed}>⟳</button>
     </div>
     <p class="help">{HELP.seed}</p>

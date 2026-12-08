@@ -18,6 +18,15 @@
 
   let ta = $state<HTMLTextAreaElement>();
 
+  // How far the nearest scrolling box between the textarea and its composer
+  // is short of its content (0 when nothing is squeezed).
+  function squeezed(el: HTMLElement): number {
+    for (let n = el.parentElement; n && n.tagName !== "SECTION"; n = n.parentElement) {
+      if (getComputedStyle(n).overflowY === "auto") return Math.max(0, n.scrollHeight - n.clientHeight);
+    }
+    return 0;
+  }
+
   // Everything stacked vertically except the textarea and the image is fixed;
   // measure it from the live layout, then size the box.
   function fit() {
@@ -29,7 +38,9 @@
     // image's own column, whose content height includes anything spilling out.
     const column = img?.parentElement;
     const overflow = column ? Math.max(0, column.scrollHeight - column.clientHeight) : 0;
-    const total = vh + overflow;
+    // And when the composer has already been squeezed (its writing row
+    // scrolls), that shortfall is room the prompt must give back too.
+    const total = vh + overflow + squeezed(ta);
     const fixed = img ? total - img.offsetHeight - ta.offsetHeight : vh * 0.6;
     const cap = promptCap(vh, fixed);
     ta.style.height = "auto";
@@ -58,6 +69,9 @@
     const ro = new ResizeObserver(() => fit());
     const img = document.querySelector<HTMLElement>('[data-region="image"]');
     if (img) ro.observe(img);
+    // The column itself changes height when the top bar grows (a notice, a
+    // chip row wrapping) even while the image is pinned at its minimum.
+    if (img?.parentElement) ro.observe(img.parentElement);
     const composer = ta?.closest("section");
     if (composer) ro.observe(composer);
     return () => { window.removeEventListener("resize", fit); ro.disconnect(); };
@@ -110,7 +124,6 @@
     background:var(--card); border:1px solid var(--border); border-radius:var(--radius-sm);
     color:var(--text); font:inherit; font-size:16px; line-height:1.45; padding:9px 11px;
     scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
-  #neg { resize:vertical; }
   textarea:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
   textarea::placeholder { color:var(--text-muted); }
 </style>

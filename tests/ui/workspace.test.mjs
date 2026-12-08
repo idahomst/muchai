@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  showNegativeToggle, sizeLabel, seedLabel, numLabel, sizeFromPicture, promptCap, SIZE_PRESETS,
+  showNegativeToggle, sizeLabel, seedLabel, numLabel, sizeFromPicture, promptCap, SIZE_PRESETS, parseSeed,
 } from "../../src/lib/workspace.ts";
 
 test("negative toggle only above CFG 1", () => {
@@ -22,10 +22,13 @@ test("size marker follows the picture's suggestion", () => {
   assert.equal(sizeFromPicture(1024, 768, { width: 1024, height: 732 }), false);
   assert.equal(sizeFromPicture(1024, 732, null), false);
 });
-test("prompt cap: 40% of the window, image keeps 180px, never below 64", () => {
+test("prompt cap: 40% of the window, image keeps 180px, never below one line", () => {
   assert.equal(promptCap(800, 300), 320);
   assert.equal(promptCap(620, 300), 140);
-  assert.equal(promptCap(400, 300), 64);
+  // 900×620 with an engine error and a notice: the budget is gone, so the
+  // prompt gives way to a single line rather than pushing the page to scroll.
+  assert.equal(promptCap(620, 420), 40);
+  assert.equal(promptCap(400, 300), 40);
   assert.equal(promptCap(2000, 300), 800);
 });
 test("presets are multiples of 64", () => {
@@ -34,4 +37,12 @@ test("presets are multiples of 64", () => {
     assert.equal(p.width % 64, 0);
     assert.equal(p.height % 64, 0);
   }
+});
+
+test("a typed seed counts as soon as it parses", () => {
+  assert.equal(parseSeed("123"), 123);
+  assert.equal(parseSeed("12.7"), 12);
+  assert.equal(parseSeed("-1"), -1);
+  assert.equal(parseSeed(""), null);
+  assert.equal(parseSeed("-"), null);
 });

@@ -165,55 +165,63 @@
 </script>
 
 <!-- Messages stack above the Generate row, so the button stays put at the
-     composer's bottom-right whatever is reported. -->
-{#if $engineInstalling}
-  <div class="cpu-note" role="status">Installing an engine update — generation resumes when it finishes.</div>
-{/if}
-
-{#if $genStatus.kind === "running" && willRunOnCpu}
-  <div class="cpu-note" role="status">Running on CPU — this will be much slower.</div>
-{/if}
-
-{#if missingLoras.length > 0}
-  <div class="cpu-note" role="status">
-    {missingLoras.length === 1 ? "This LoRA was not found" : "These LoRAs were not found"}:
-    {missingLoras.join(", ")}. The image was generated without
-    {missingLoras.length === 1 ? "it" : "them"}.
-  </div>
-{/if}
-
-{#if $genStatus.kind === "error" && !errorDismissed}
-  <div class="error" role="alert">
-    <div class="errortext">
-      <span>{$genStatus.message}</span>
-      {#if revertError}<span class="reverterr">Could not switch to the built-in engine: {revertError}</span>{/if}
-    </div>
-    {#if revertable}
-      <button class="revert" on:click={revertEngine} disabled={reverting}>Use built-in engine</button>
-    {/if}
-    <button class="error-x" aria-label="Dismiss error" on:click={() => (errorDismissed = true)}>✕</button>
-  </div>
-{/if}
-
-<div class="bar">
-  {#if $genStatus.kind === "running"}
-    <div class="progress"><div class="fill" style="width:{pct}%"></div></div>
-    <span class="step" aria-live="polite">{stepLabel}</span>
-    <button class="cancel" on:click={cancelGeneration}>Cancel</button>
-  {:else}
-    <!-- An engine install holds the same slot a generation claims, and for the
-         whole download. Refusing here says why; the backend's refusal is
-         written for the other holder and would tell the user to press a Cancel
-         that stops nothing. -->
-    <button class="generate" on:click={run} disabled={$engineInstalling}>
-      <span class="bolt" aria-hidden="true">⚡</span>
-      Generate
-      <span class="kbd" aria-hidden="true">Ctrl ↵</span>
-    </button>
+     composer's bottom-right whatever is reported. On a small window the
+     message area is what scrolls, never the button. -->
+<div class="gb">
+  <div class="msgs">
+  {#if $engineInstalling}
+    <div class="cpu-note" role="status">Installing an engine update — generation resumes when it finishes.</div>
   {/if}
+
+  {#if $genStatus.kind === "running" && willRunOnCpu}
+    <div class="cpu-note" role="status">Running on CPU — this will be much slower.</div>
+  {/if}
+
+  {#if missingLoras.length > 0}
+    <div class="cpu-note" role="status">
+      {missingLoras.length === 1 ? "This LoRA was not found" : "These LoRAs were not found"}:
+      {missingLoras.join(", ")}. The image was generated without
+      {missingLoras.length === 1 ? "it" : "them"}.
+    </div>
+  {/if}
+
+  {#if $genStatus.kind === "error" && !errorDismissed}
+    <div class="error" role="alert">
+      <div class="errortext">
+        <span>{$genStatus.message}</span>
+        {#if revertError}<span class="reverterr">Could not switch to the built-in engine: {revertError}</span>{/if}
+      </div>
+      {#if revertable}
+        <button class="revert" on:click={revertEngine} disabled={reverting}>Use built-in engine</button>
+      {/if}
+      <button class="error-x" aria-label="Dismiss error" on:click={() => (errorDismissed = true)}>✕</button>
+    </div>
+  {/if}
+  </div>
+  <div class="bar">
+    {#if $genStatus.kind === "running"}
+      <div class="progress"><div class="fill" style="width:{pct}%"></div></div>
+      <span class="step" aria-live="polite">{stepLabel}</span>
+      <button class="cancel" on:click={cancelGeneration}>Cancel</button>
+    {:else}
+      <!-- An engine install holds the same slot a generation claims, and for the
+           whole download. Refusing here says why; the backend's refusal is
+           written for the other holder and would tell the user to press a Cancel
+           that stops nothing. -->
+      <button class="generate" on:click={run} disabled={$engineInstalling}>
+        <span class="bolt" aria-hidden="true">⚡</span>
+        Generate
+        <span class="kbd" aria-hidden="true">Ctrl ↵</span>
+      </button>
+    {/if}
+  </div>
 </div>
 
 <style>
+  .gb { height:100%; min-height:0; display:flex; flex-direction:column; justify-content:flex-end; }
+  .msgs { flex:0 1 auto; min-height:0; overflow-y:auto;
+    scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
+  .bar { flex:0 0 auto; }
   .bar { display:flex; gap:.5rem; align-items:center; justify-content:flex-end; min-height:44px; }
   .generate { flex:0 0 auto; min-width:200px; padding:0 22px; height:44px; border:none; border-radius:var(--radius); cursor:pointer;
     background:var(--accent); color:var(--on-accent); font:inherit; font-size:14px; font-weight:600;
@@ -236,7 +244,7 @@
      tensor names) forcing horizontal overflow. */
   .error { margin-bottom:.5rem; padding:.5rem; border-radius:6px; background:var(--danger-tint);
     color:var(--danger-soft); font-size:.8rem; white-space:pre-wrap; overflow-wrap:anywhere;
-    max-height:7.5rem; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--danger) transparent;
+    max-height:min(7.5rem, 14vh); overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--danger) transparent;
     display:flex; align-items:flex-start; gap:.5rem; }
   .errortext { flex:1; min-width:0; display:flex; flex-direction:column; gap:.35rem; }
   .reverterr { opacity:.85; }

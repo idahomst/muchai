@@ -30,15 +30,25 @@
 </section>
 
 <style>
-  .composer { flex:0 0 auto; display:flex; flex-direction:column; gap:8px; padding:10px 12px;
+  /* The last line of defence against page scroll: when the image is at its
+     minimum and the foot carries messages, the composer may shrink, and it is
+     the writing row that gives way (scrolling inside itself) — never the foot,
+     so Generate and any error stay on screen. PromptPanel's cap normally makes
+     this unnecessary. */
+  .composer { flex:0 1 auto; min-height:0; display:flex; flex-direction:column; gap:8px; padding:10px 12px;
     background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); }
   .composer.over { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
-  .row { display:flex; gap:12px; align-items:flex-start; min-width:0; }
+  /* 3px of padding (cancelled by the margin) keeps the textarea's focus ring
+     inside the scroll box's clip. */
+  .row { flex:1 1 auto; min-height:64px; overflow-y:auto; display:flex; gap:12px; align-items:flex-start;
+    min-width:0; padding:3px; margin:-3px; scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
   .prompt { flex:1 1 auto; min-width:0; }
-  .foot { display:flex; align-items:flex-end; gap:12px; min-width:0; }
-  .negtoggle { flex:0 0 auto; height:36px; background:transparent; border:none; padding:0 2px;
+  /* The foot shrinks too (down to the Generate row): its message area
+     scrolls. Between them, the writing row and the foot share the squeeze. */
+  .foot { flex:0 1 auto; min-height:44px; display:flex; align-items:stretch; gap:12px; min-width:0; }
+  .negtoggle { flex:0 0 auto; align-self:flex-end; height:36px; background:transparent; border:none; padding:0 2px;
     color:var(--link); font:inherit; font-size:12.5px; cursor:pointer; white-space:nowrap; }
   .negtoggle:hover { text-decoration:underline; }
   .set { color:var(--text-muted); }
-  .gen { flex:1 1 auto; min-width:0; }
+  .gen { flex:1 1 auto; min-width:0; min-height:0; }
 </style>

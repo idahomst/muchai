@@ -23,7 +23,10 @@
 {/if}
 
 <style>
-  .strip { display:flex; flex-direction:column; gap:6px; padding:0 12px 8px; }
+  /* Capped against the window, so a pile of notices on a small window scrolls
+     here instead of pushing the composer off the bottom. */
+  .strip { display:flex; flex-direction:column; gap:6px; padding:0 12px 8px;
+    max-height:18vh; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
   .notice { display:flex; align-items:flex-start; gap:8px; padding:7px 10px;
     border-radius:var(--radius-sm); font-size:12px; line-height:1.4;
     background:var(--warn-tint); color:var(--warn); }

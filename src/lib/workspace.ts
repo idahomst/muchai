@@ -4,8 +4,10 @@
 
 /** The image area never shrinks below this; the prompt's cap gives way first. */
 export const MIN_IMAGE_PX = 180;
-/** The prompt box never caps below about three lines. */
-export const MIN_PROMPT_PX = 64;
+/** The prompt box never caps below one line. Reached only when the window is
+ *  small and the composer is carrying messages (an engine error, notices):
+ *  the prompt scrolls inside itself rather than the page scrolling. */
+export const MIN_PROMPT_PX = 40;
 
 /** At CFG 1 the engine ignores the negative prompt, so there is nothing to show. */
 export function showNegativeToggle(cfg: number): boolean {
@@ -51,3 +53,11 @@ export const SIZE_PRESETS: { label: string; width: number; height: number }[] = 
   { label: "Tall", width: 768, height: 1344 },
   { label: "Small", width: 512, height: 512 },
 ];
+
+/** A seed as it is being typed: its value as soon as it parses (truncated to
+ *  an integer), or null while the field is empty or half-typed ("-"). */
+export function parseSeed(raw: string): number | null {
+  if (raw.trim() === "") return null;
+  const n = Number(raw);
+  return Number.isNaN(n) ? null : Math.trunc(n);
+}
