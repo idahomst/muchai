@@ -1,39 +1,40 @@
 :root {
   /* ---- Layered neutral surfaces (dark = default) ---- */
-  --bg: #0f1115;              /* deepest app background */
-  --surface: #16181d;         /* panels, right pane */
-  --dialog-bg: #16181d;       /* dialog body */
-  --card: #1c1f26;            /* model rows, inputs, elevated cards */
-  --card-hover: #22262f;      /* hover state for cards/rows */
+  --bg: #161d21;              /* deepest app background */
+  --surface: #1c252a;         /* panels, right pane */
+  --dialog-bg: #1c252a;       /* dialog body */
+  --card: #243037;            /* model rows, inputs, elevated cards */
+  --card-hover: #2b3940;      /* hover state for cards/rows */
   /* ---- Text ---- */
-  --text: #e6e8ec;
-  --text-muted: #9ba1ad;      /* labels, secondary */
-  --text-faint: #868b96;      /* hints, units, tertiary (AA on --bg) */
+  --text: #e9eef0;
+  --text-muted: #9aabb3;      /* labels, secondary */
+  --text-faint: #8c9ca5;      /* hints, units, tertiary (AA on --bg) */
   /* ---- Lines ---- */
-  --border: #262a33;          /* default hairline */
-  --border-strong: #333845;   /* hover/focus edge, dividers */
+  --border: #314049;          /* default hairline */
+  --border-strong: #3e505a;   /* hover/focus edge, dividers */
   --border-subtle: rgba(255,255,255,.06);
   /* ---- Accent (violet — primary action + selected state ONLY) ---- */
-  --accent: #6e4bf0;                     /* deepened from #7c5cff for AA (white-on-accent 4.5:1+) */
-  --accent-bright: #9179ff;
-  --accent-tint: rgba(110,75,240,.16);   /* legacy name; == accent-soft */
-  --accent-soft: rgba(110,75,240,.16);
-  --on-accent: #fff;
+  --accent: #f3a257;                     /* Golden Yellow (Wada 140); dark text on it */
+  --accent-bright: #f7b97c;
+  --accent-tint: rgba(243,162,87,.16);   /* legacy name; == accent-soft */
+  --accent-soft: rgba(243,162,87,.16);
+  --on-accent: #161d21;
+  --link: #5fb4cf;                       /* text links and actions (Antwerp Blue, lightened) */
   /* ---- Status ---- */
   --danger: #e5484d;
   --danger-soft: #ff8f92;
   --danger-bg: rgba(180,40,40,.85);
   --danger-tint: rgba(229,72,77,.15);
-  --warn: #e0a83b;
-  --warn-tint: rgba(224,168,59,.15);
+  --warn: #d6b43e;
+  --warn-tint: rgba(214,180,62,.15);
   --success: #3fb950;
   /* ---- Overlays (sit on dark image pixels — unchanged in light) ---- */
   --overlay: rgba(0,0,0,.6);
   --overlay-soft: rgba(0,0,0,.2);
   --backdrop: rgba(0,0,0,.55);
   /* ---- Image matte (framing area behind a result; subtle checker) ---- */
-  --matte: #0f1116;           /* darker square */
-  --matte-2: #191c23;         /* lighter alternating square */
+  --matte: #1a2226;           /* darker square */
+  --matte-2: #222c31;         /* lighter alternating square */
   /* ---- Shape scale (px — radii do not scale with root font size) ---- */
   --radius: 10px;
   --radius-sm: 7px;
@@ -44,31 +45,33 @@
 
 :root[data-theme="light"] {
   /* Only tokens that differ from dark are overridden. */
-  --bg: #f5f6f8;
+  --bg: #eef2f3;
   --surface: #ffffff;
   --dialog-bg: #ffffff;
   --card: #ffffff;
-  --card-hover: #f2f3f6;
-  --text: #1a1d21;
-  --text-muted: #5b6270;
-  --text-faint: #6b717d;      /* AA on light --bg */
-  --border: #e1e4e9;
-  --border-strong: #d2d6dd;
+  --card-hover: #f3f6f7;
+  --text: #1c2a30;
+  --text-muted: #51646c;
+  --text-faint: #5d6f77;      /* AA on light --bg */
+  --border: #d6dfe2;
+  --border-strong: #c5d1d5;
   --border-subtle: rgba(0,0,0,.06);
-  --accent: #6a45e0;            /* deeper violet for AA contrast on white */
-  --accent-bright: #5636c4;
-  --accent-tint: rgba(106,69,224,.12);
-  --accent-soft: rgba(106,69,224,.12);
+  --accent: #007190;            /* Antwarp Blue (Wada 140) */
+  --accent-bright: #005f79;
+  --accent-tint: rgba(0,113,144,.12);
+  --accent-soft: rgba(0,113,144,.12);
+  --on-accent: #ffffff;
+  --link: #005f79;
   --danger: #c8362f;
   --danger-soft: #c8362f;
   --danger-bg: #c8362f;
   --danger-tint: rgba(200,54,47,.10);
-  --warn: #9a5b00;
-  --warn-tint: rgba(154,91,0,.10);
+  --warn: #9c5a17;
+  --warn-tint: rgba(156,90,23,.10);
   --success: #297a51;         /* AA on white for small .fit.good label (5.25:1) */
   --backdrop: rgba(0,0,0,.4);
-  --matte: #e4e7ee;           /* subtle light-neutral checker */
-  --matte-2: #f2f3f7;
+  --matte: #e3e9eb;           /* subtle light-neutral checker */
+  --matte-2: #f1f4f5;
   color-scheme: light;
 }
 
