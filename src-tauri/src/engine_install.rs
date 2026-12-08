@@ -313,6 +313,50 @@ fn probe(dir: &Path, arg: &str) -> Result<String, String> {
     Ok(format!("{}{}", parts[0], parts[1]))
 }
 
+/// The glibc version a build demands but the host lacks, read off the dynamic
+/// loader's error (`` version `GLIBC_2.43' not found ``). The highest one wins
+/// when several are named. `None` when the output carries no such error.
+///
+/// Why this exists: from ~2026-11 upstream builds its Linux release on Ubuntu
+/// 26.04 (glibc 2.43), which does not start on Debian 13 or Ubuntu 24.04. The
+/// updater still finds those releases; this turns "didn't start properly" into
+/// a message that names the real cause.
+pub fn missing_glibc(probe_output: &str) -> Option<String> {
+    const OPEN: &str = "version `GLIBC_";
+    let mut best: Option<Vec<u32>> = None;
+    let mut rest = probe_output;
+    while let Some(i) = rest.find(OPEN) {
+        let after = &rest[i + OPEN.len()..];
+        let end = after.find('\'').unwrap_or(after.len());
+        let ver = &after[..end];
+        if after[end..].starts_with("' not found") {
+            if let Some(parts) = ver.split('.').map(|p| p.parse::<u32>().ok()).collect::<Option<Vec<_>>>() {
+                if best.as_ref().map_or(true, |b| parts > *b) {
+                    best = Some(parts);
+                }
+            }
+        }
+        rest = &after[end..];
+    }
+    best.map(|v| v.iter().map(u32::to_string).collect::<Vec<_>>().join("."))
+}
+
+/// The host's glibc version, e.g. `"2.41"`.
+#[cfg(target_env = "gnu")]
+fn host_glibc() -> Option<String> {
+    extern "C" {
+        fn gnu_get_libc_version() -> *const std::os::raw::c_char;
+    }
+    // SAFETY: glibc returns a pointer to a static NUL-terminated string.
+    let v = unsafe { std::ffi::CStr::from_ptr(gnu_get_libc_version()) };
+    v.to_str().ok().map(str::to_string)
+}
+
+#[cfg(not(target_env = "gnu"))]
+fn host_glibc() -> Option<String> {
+    None
+}
+
 /// Check that a freshly extracted engine can run and still speaks our dialect.
 /// Returns its commit on success.
 ///
@@ -331,6 +375,15 @@ fn probe(dir: &Path, arg: &str) -> Result<String, String> {
 /// surface only at generation time.
 fn validate_engine(dir: &Path) -> Result<String, String> {
     let version_out = probe(dir, "--version")?;
+    // Checked before the version parse: a build that cannot even be loaded
+    // would otherwise get the vague "didn't start properly" below.
+    if let Some(need) = missing_glibc(&version_out) {
+        let have = host_glibc().unwrap_or_else(|| "an older one".to_string());
+        return Err(format!(
+            "This engine build needs glibc {need}; your system has {have}. Keeping your current engine. \
+             Newer engines for this system are built with scripts/build-engine.sh."
+        ));
+    }
     let commit = crate::devices::parse_engine_version(&version_out)
         .ok_or_else(|| "The downloaded engine didn't start properly.".to_string())?;
 
@@ -1048,6 +1101,35 @@ mod tests {
         fake_engine(&root, GOOD_VERSION, &full_help(), 0);
 
         assert_eq!(validate_engine(&root).unwrap(), "5ef4a75");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The loader's exact words from upstream's Ubuntu 26.04 build
+    /// (`master-1204-682da3a`) run on Debian 13.
+    const GLIBC_LOADER_ERROR: &str = "x/sd-cli: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by x/libstable-diffusion.so)\n\
+x/sd-cli: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (required by x/libggml-base.so.1)\n";
+
+    #[test]
+    fn missing_glibc_reads_the_loader_error() {
+        assert_eq!(missing_glibc(GLIBC_LOADER_ERROR).as_deref(), Some("2.43"));
+        let mixed = "a: version `GLIBC_2.41' not found (required by b)\na: version `GLIBC_2.43' not found (required by c)\n";
+        assert_eq!(missing_glibc(mixed).as_deref(), Some("2.43"), "the highest requirement wins");
+    }
+
+    #[test]
+    fn missing_glibc_ignores_normal_output() {
+        assert_eq!(missing_glibc(GOOD_VERSION), None);
+        assert_eq!(missing_glibc(&full_help()), None);
+    }
+
+    #[test]
+    fn a_build_needing_newer_glibc_is_refused_by_name() {
+        let root = tmp("val-glibc");
+        fake_engine(&root, GLIBC_LOADER_ERROR, GLIBC_LOADER_ERROR, 127);
+
+        let err = validate_engine(&root).unwrap_err();
+        assert!(err.contains("needs glibc 2.43"), "unexpected message: {err}");
+        assert!(err.contains("Keeping your current engine"), "unexpected message: {err}");
         let _ = std::fs::remove_dir_all(&root);
     }
 
