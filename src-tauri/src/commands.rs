@@ -884,6 +884,7 @@ fn flags_for_family(family: &str) -> manifest::ManifestFlags {
         .map(|r| manifest::ManifestFlags {
             vae_format: r.vae_format.map(str::to_string),
             prediction: r.prediction.map(str::to_string),
+            sigmas: r.sigmas.map(str::to_string),
         })
         .unwrap_or_default()
 }

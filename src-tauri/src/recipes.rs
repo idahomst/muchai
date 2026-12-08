@@ -106,6 +106,9 @@ pub struct ModelRecipe {
     pub roles: Vec<RoleSpec>,
     pub vae_format: Option<&'static str>,
     pub prediction: Option<&'static str>,
+    /// `--sigmas` value (an engine preset name) every model of this family
+    /// needs, e.g. Qwen-Image 2.1 Turbo's fixed 8-step schedule.
+    pub sigmas: Option<&'static str>,
     pub shared: Vec<SharedComponent>,
 }
 
@@ -234,6 +237,7 @@ pub fn recipes() -> Vec<ModelRecipe> {
             ],
             vae_format: Some("flux"),
             prediction: Some("flux_flow"),
+            sigmas: None,
             shared: vec![
                 SharedComponent {
                     role: ComponentRole::T5xxl,
@@ -286,6 +290,7 @@ pub fn recipes() -> Vec<ModelRecipe> {
             ],
             vae_format: Some("flux"),
             prediction: Some("flux_flow"),
+            sigmas: None,
             shared: vec![
                 // Byte-identical to the flux1 entries above and pooled to the
                 // same paths, so an existing FLUX.1 install is reused rather
@@ -324,6 +329,7 @@ pub fn recipes() -> Vec<ModelRecipe> {
             ],
             vae_format: Some("sd3"),
             prediction: Some("sd3_flow"),
+            sigmas: None,
             shared: vec![
                 SharedComponent {
                     role: ComponentRole::ClipL,
@@ -386,6 +392,7 @@ pub fn recipes() -> Vec<ModelRecipe> {
             ],
             vae_format: Some("auto"),
             prediction: None,
+            sigmas: None,
             shared: vec![
                 SharedComponent {
                     // GGUF-quantized Qwen2.5-VL text encoder. The Comfy-Org
@@ -454,6 +461,7 @@ pub fn recipes() -> Vec<ModelRecipe> {
             // field would mean a new `ModelComponents` slot, a flag-gate entry
             // and a wider absent-component test, all to say nothing.
             prediction: None,
+            sigmas: None,
             shared: vec![
                 SharedComponent {
                     // Byte-identical to the qwen-image entry above, and pooled
@@ -503,6 +511,7 @@ pub fn recipes() -> Vec<ModelRecipe> {
             // a 9B fp8 klein checkpoint, which generate cleanly once the override is
             // gone. `flux2_flow` is not a value the pinned binary accepts at all.
             prediction: None,
+            sigmas: None,
             shared: vec![
                 SharedComponent {
                     role: ComponentRole::Llm,
@@ -543,6 +552,7 @@ pub fn recipes() -> Vec<ModelRecipe> {
             // how it was run on the RTX 3060 on engines master-1015 and master-1017.
             vae_format: None,
             prediction: None,
+            sigmas: None,
             shared: vec![
                 SharedComponent {
                     role: ComponentRole::Llm,
@@ -588,6 +598,7 @@ pub fn recipes() -> Vec<ModelRecipe> {
             // Neither flag, as run on the RTX 3060 and the 8060S.
             vae_format: None,
             prediction: None,
+            sigmas: None,
             shared: vec![
                 SharedComponent {
                     // GGUF only. Comfy-Org's int8 safetensors encoder crashes
@@ -624,6 +635,7 @@ pub fn recipes() -> Vec<ModelRecipe> {
             ],
             vae_format: None,
             prediction: None,
+            sigmas: None,
             shared: vec![
                 SharedComponent {
                     role: ComponentRole::Llm,
@@ -654,6 +666,7 @@ pub fn recipes() -> Vec<ModelRecipe> {
             ],
             vae_format: None,
             prediction: None,
+            sigmas: None,
             shared: vec![],
         },
     ]

@@ -44,6 +44,7 @@ export interface ModelComponents {
   llm_vision?: string | null;
   vae_format?: string | null;
   prediction?: string | null;
+  sigmas?: string | null;
 }
 
 // Mirrors Rust `ModelRef` (internally tagged, snake_case). The multi_file variant
@@ -55,6 +56,9 @@ export type ModelRef =
 export type ManifestFlags = {
   vae_format: string | null;
   prediction: string | null;
+  // Set by the backend from the family's recipe (Qwen-Image 2.1 Turbo); the
+  // editor does not send it.
+  sigmas?: string | null;
 };
 
 export type LibraryEntry = {

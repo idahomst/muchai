@@ -40,6 +40,10 @@ pub struct ManifestFlags {
     pub vae_format: Option<String>,
     #[serde(default)]
     pub prediction: Option<String>,
+    /// `--sigmas`: a fixed schedule some distilled checkpoints need (Qwen-Image
+    /// 2.1 Turbo). Follows the family; see `set_editable`.
+    #[serde(default)]
+    pub sigmas: Option<String>,
 }
 
 /// The `model.json` document: the on-disk source of truth for one model.
@@ -140,7 +144,9 @@ impl ModelManifest {
         let no_companions = [&c.vae, &c.clip_l, &c.clip_g, &c.t5xxl, &c.llm, &c.llm_vision]
             .into_iter()
             .all(|o| o.as_deref().map(|s| s.trim().is_empty()).unwrap_or(true));
-        let no_flags = self.flags.vae_format.is_none() && self.flags.prediction.is_none();
+        let no_flags = self.flags.vae_format.is_none()
+            && self.flags.prediction.is_none()
+            && self.flags.sigmas.is_none();
         no_companions && no_flags
     }
 
@@ -165,6 +171,7 @@ impl ModelManifest {
             llm_vision: opt(&c.llm_vision),
             vae_format: self.flags.vae_format.clone(),
             prediction: self.flags.prediction.clone(),
+            sigmas: self.flags.sigmas.clone(),
         }
     }
 
@@ -182,8 +189,14 @@ impl ModelManifest {
         edits: Option<bool>,
     ) {
         self.name = name;
+        // The editor has no sigma control: the schedule belongs to the family
+        // (a distilled checkpoint's fixed schedule), so a save neither wipes it
+        // nor carries it over to a family that must not have one.
+        self.flags = ManifestFlags {
+            sigmas: crate::recipes::recipe_for(&family).and_then(|r| r.sigmas).map(str::to_string),
+            ..flags
+        };
         self.family = family;
-        self.flags = flags;
         self.components = components;
         self.recommended_settings = recommended;
         self.edits_images = edits;
@@ -389,7 +402,7 @@ mod tests {
             family: "sd3".into(),
             source: ManifestSource::Url { url: "https://e/sd3.safetensors".into() },
             components: ManifestComponents { diffusion_model: "sd3.safetensors".into(), ..Default::default() },
-            flags: ManifestFlags { vae_format: Some("sd3".into()), prediction: None },
+            flags: ManifestFlags { vae_format: Some("sd3".into()), ..Default::default() },
             recommended_settings: None,
             edits_images: None,
         };
@@ -424,6 +437,51 @@ mod tests {
     }
 
     #[test]
+    fn a_manifest_without_sigmas_loads_with_none() {
+        let json = r#"{"schema_version":1,"id":"m","name":"M","family":"z-image",
+            "source":{"kind":"url","url":"https://h/x.gguf"},
+            "components":{"diffusion_model":"x.gguf"},"flags":{"vae_format":null,"prediction":null}}"#;
+        let man: ModelManifest = serde_json::from_str(json).unwrap();
+        assert_eq!(man.flags.sigmas, None);
+    }
+
+    #[test]
+    fn a_sigmas_flag_makes_the_model_multi_file_and_reaches_the_engine() {
+        let man = ModelManifest {
+            schema_version: MANIFEST_SCHEMA_VERSION,
+            id: "m".into(), name: "M".into(), family: "x".into(),
+            source: ManifestSource::Local { original_path: "/a/d.gguf".into() },
+            components: ManifestComponents { diffusion_model: "/a/d.gguf".into(), ..Default::default() },
+            flags: ManifestFlags { sigmas: Some("qwen-image-2.1-turbo".into()), ..Default::default() },
+            recommended_settings: None,
+            edits_images: None,
+        };
+        match man.to_model_ref(Path::new("/models/m")) {
+            ModelRef::MultiFile(c) => assert_eq!(c.sigmas.as_deref(), Some("qwen-image-2.1-turbo")),
+            other => panic!("a sigma schedule must not be dropped as single-file: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn set_editable_takes_sigmas_from_the_family_not_the_form() {
+        // The editor has no sigma control; a save must neither wipe a Turbo
+        // model's schedule nor keep one after retagging to another family.
+        let mut man = ModelManifest {
+            schema_version: MANIFEST_SCHEMA_VERSION,
+            id: "m".into(), name: "M".into(), family: "z-image".into(),
+            source: ManifestSource::Local { original_path: "/a/d.gguf".into() },
+            components: ManifestComponents::default(),
+            flags: ManifestFlags { sigmas: Some("stale".into()), ..Default::default() },
+            recommended_settings: None,
+            edits_images: None,
+        };
+        man.set_editable("M".into(), "z-image".into(), ManifestFlags::default(),
+            ManifestComponents::default(), None, None);
+        let want = crate::recipes::recipe_for("z-image").and_then(|r| r.sigmas).map(str::to_string);
+        assert_eq!(man.flags.sigmas, want);
+    }
+
+    #[test]
     fn set_editable_overwrites_all_editable_fields() {
         let mut man = ModelManifest {
             schema_version: MANIFEST_SCHEMA_VERSION,
@@ -441,7 +499,7 @@ mod tests {
         man.set_editable(
             "New".into(),
             "sdxl".into(),
-            ManifestFlags { vae_format: Some("sdxl".into()), prediction: None },
+            ManifestFlags { vae_format: Some("sdxl".into()), ..Default::default() },
             ManifestComponents { diffusion_model: "d.safetensors".into(), ..Default::default() },
             Some(rec),
             Some(true),

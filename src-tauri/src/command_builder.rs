@@ -96,6 +96,9 @@ pub fn build_args(
             if let Some(v) = &c.prediction {
                 push("--prediction", v.clone());
             }
+            if let Some(v) = &c.sigmas {
+                push("--sigmas", v.clone());
+            }
         }
     }
     for r in ref_images {
@@ -255,6 +258,7 @@ mod tests {
             vae: Some("/m/ae.safetensors".into()),
             vae_format: Some("flux".into()),
             prediction: Some("flux_flow".into()),
+            sigmas: None,
         });
         let args = build_args(&req, "/out/x.png", None, EngineOptions::default());
         assert_eq!(val_after(&args, "--diffusion-model"), Some("/m/flux1-dev.safetensors"));
@@ -272,6 +276,19 @@ mod tests {
 
 
     #[test]
+    fn sigmas_flag_follows_the_component_flags() {
+        use crate::types::ModelComponents;
+        let mut req = sample();
+        req.model = ModelRef::MultiFile(ModelComponents {
+            diffusion_model: "/m/qwen-image-2.1-turbo-Q4_K_M.gguf".into(),
+            sigmas: Some("qwen-image-2.1-turbo".into()),
+            ..Default::default()
+        });
+        let args = build_args(&req, "/out/x.png", None, EngineOptions::default());
+        assert_eq!(val_after(&args, "--sigmas"), Some("qwen-image-2.1-turbo"));
+    }
+
+    #[test]
     fn multi_file_omits_absent_optional_roles() {
         use crate::types::ModelComponents;
         let mut req = sample();
@@ -281,7 +298,7 @@ mod tests {
         });
         let args = build_args(&req, "/out/x.png", None, EngineOptions::default());
         assert_eq!(val_after(&args, "--diffusion-model"), Some("/m/d.safetensors"));
-        for flag in ["--vae", "--clip_l", "--clip_g", "--t5xxl", "--llm", "--llm_vision", "--vae-format", "--prediction"] {
+        for flag in ["--vae", "--clip_l", "--clip_g", "--t5xxl", "--llm", "--llm_vision", "--vae-format", "--prediction", "--sigmas"] {
             assert!(!args.iter().any(|x| x == flag), "{flag} must be absent");
         }
     }

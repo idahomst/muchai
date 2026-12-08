@@ -23,7 +23,7 @@ use std::collections::BTreeSet;
 ///
 /// `--version` is intentionally absent: the engine does not advertise it in
 /// `--help`, and it is checked separately by the identity probe.
-pub const REQUIRED_FLAGS: [&str; 20] = [
+pub const REQUIRED_FLAGS: [&str; 21] = [
     "--backend",
     "--cfg-scale",
     "--clip_g",
@@ -39,6 +39,7 @@ pub const REQUIRED_FLAGS: [&str; 20] = [
     "--preview-path",
     "--ref-image",
     "--sampling-method",
+    "--sigmas",
     "--steps",
     "--t5xxl",
     "--vae",

@@ -403,7 +403,7 @@ fn validate_engine(dir: &Path) -> Result<String, String> {
                 tail
             ));
         }
-        // Distinct wording on purpose: reporting all 20 flags as "missing" would
+        // Distinct wording on purpose: reporting all 21 flags as "missing" would
         // be false and would point the user at twenty dead ends instead of
         // the one real problem.
         crate::engine_flags::FlagCheck::Unparseable { .. } => {
@@ -1304,13 +1304,13 @@ x/sd-cli: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (requi
 
         let err = validate_engine(&root).unwrap_err();
         assert!(err.contains("isn't compatible"), "unexpected message: {err}");
-        // Naming the first few and counting the rest, not listing all 20. The
+        // Naming the first few and counting the rest, not listing all 21. The
         // length bound alone would also pass on a message that named every
         // flag but abbreviated each one, so pin a specific flag that must not
         // appear: `--vae-tiling` is last in `REQUIRED_FLAGS`, so it is only
         // ever reached by an implementation that skipped the cap.
         assert!(!err.contains("--vae-tiling"), "the list must be truncated: {err}");
-        assert!(err.contains("17 more"), "the message must account for the rest: {err}");
+        assert!(err.contains("18 more"), "the message must account for the rest: {err}");
         assert!(err.len() < 300, "the message must stay readable, got {} chars", err.len());
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1318,7 +1318,7 @@ x/sd-cli: /lib/x86_64-linux-gnu/libm.so.6: version `GLIBC_2.43' not found (requi
     #[test]
     fn validation_says_it_could_not_read_the_help_rather_than_naming_every_flag() {
         let root = tmp("val-unreadable");
-        // Help we cannot parse at all — reporting all 20 flags as missing would
+        // Help we cannot parse at all — reporting all 21 flags as missing would
         // be false and would send the user chasing twenty dead ends.
         fake_engine(&root, GOOD_VERSION, "usage: sd [options]\n", 0);
 

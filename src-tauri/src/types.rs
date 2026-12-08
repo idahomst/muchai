@@ -21,6 +21,9 @@ pub struct ModelComponents {
     pub vae_format: Option<String>, // --vae-format
     #[serde(default)]
     pub prediction: Option<String>, // --prediction
+    /// A sigma schedule: comma-separated values or an engine preset name.
+    #[serde(default)]
+    pub sigmas: Option<String>, // --sigmas
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -785,6 +788,7 @@ mod tests {
             llm_vision: None,             // unset → excluded
             vae_format: Some("flux".into()), // NOT a file path → excluded
             prediction: Some("flux_flow".into()), // NOT a file path → excluded
+            sigmas: Some("qwen-image-2.1-turbo".into()), // NOT a file path → excluded
         });
         assert_eq!(
             m.component_paths(),
