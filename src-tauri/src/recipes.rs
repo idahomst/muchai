@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 /// `family_defaults` below and with `catalog::validate`.
 pub const FAMILIES: &[&str] = &[
     "sd15", "sdxl", "sd3", "flux1", "flux1-kontext", "flux2", "flux3", "qwen-image",
-    "qwen-image-edit", "qwen-image-2.1", "qwen-image-2.1-turbo", "z-image",
+    "qwen-image-edit", "qwen-image-2.1", "qwen-image-2.1-turbo", "z-image", "krea2",
 ];
 
 /// True when models of this family are instruction editors — read off the
@@ -671,6 +671,45 @@ pub fn recipes() -> Vec<ModelRecipe> {
             sigmas: None,
             shared: vec![],
         },
+        ModelRecipe {
+            family: "krea2",
+            // Its text encoder is the same Qwen3-VL-4B GGUF Flux.3 klein uses,
+            // so it pools there: a Flux.3 user downloads only the Wan VAE.
+            pool_family: "flux3",
+            name: "Krea 2",
+            // Editing needs a separate community (Ostris) LoRA plus the vision
+            // tower; not wired up.
+            edits_images: false,
+            roles: vec![
+                // Not plain "krea": FLUX.1 Krea dev files say "krea" too.
+                role(ComponentRole::Diffusion, true, &["krea2", "krea-2", "krea_2"]),
+                role_not(
+                    ComponentRole::Llm,
+                    true,
+                    &["qwen3vl", "qwen3-vl", "qwen3_vl", "qwen3", "llm"],
+                    &["mmproj", "vision"],
+                ),
+                role(ComponentRole::Vae, true, &["wan_2.1_vae", "wan2.1_vae", "wan_2.1", "vae"]),
+            ],
+            // Neither flag: upstream's own Krea2 command line passes none.
+            vae_format: None,
+            prediction: None,
+            sigmas: None,
+            shared: vec![
+                SharedComponent {
+                    role: ComponentRole::Llm,
+                    url: "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q8_0.gguf",
+                    size_bytes: 4_280_406_144,
+                    filename: "Qwen3VL-4B-Instruct-Q8_0.gguf",
+                },
+                SharedComponent {
+                    role: ComponentRole::Vae,
+                    url: "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/vae/wan_2.1_vae.safetensors",
+                    size_bytes: 253_815_318,
+                    filename: "wan_2.1_vae.safetensors",
+                },
+            ],
+        },
     ];
     let turbo = qwen_image_2_1_turbo(
         all.iter().find(|r| r.family == "qwen-image-2.1").expect("qwen-image-2.1 recipe").clone(),
@@ -786,6 +825,8 @@ pub fn family_defaults(family: &str, diffusion_filename: Option<&str>) -> Option
         // sigma schedule (the recipe's `sigmas`), whatever `steps` says.
         "qwen-image-2.1-turbo" => Some(d(8, 1.0, Sampler::Euler, 1024, 1024)),
         "z-image" => Some(d(8, 1.0, Sampler::Euler, 1024, 1024)),
+        // Upstream's `krea2-turbo` recipe. Only Turbo is in the catalog.
+        "krea2" => Some(d(8, 1.0, Sampler::Euler, 1024, 1024)),
         "sdxl" => Some(d(28, 7.0, Sampler::EulerA, 1024, 1024)),
         "sd15" => Some(d(20, 7.0, Sampler::EulerA, 512, 512)),
         _ => None,
@@ -1493,6 +1534,50 @@ mod tests {
         let d = family_defaults("qwen-image-2.1-turbo", None).unwrap();
         assert_eq!((d.steps, d.cfg_scale, d.sampler, d.width, d.height), (8, 1.0, Sampler::Euler, 1024, 1024));
         assert!(FAMILIES.contains(&"qwen-image-2.1-turbo"));
+    }
+
+    #[test]
+    fn krea2_filename_detects_as_krea2() {
+        let files: Vec<String> = ["krea2_turbo-Q4_K_M.gguf", "Qwen3VL-4B-Instruct-Q8_0.gguf", "wan_2.1_vae.safetensors"]
+            .iter().map(|s| s.to_string()).collect();
+        let (r, d) = detect_best(&files).expect("detected");
+        assert_eq!(r.family, "krea2");
+        assert_eq!(d.get(ComponentRole::Diffusion), Some("krea2_turbo-Q4_K_M.gguf"));
+        assert_eq!(d.get(ComponentRole::Llm), Some("Qwen3VL-4B-Instruct-Q8_0.gguf"));
+        assert_eq!(d.get(ComponentRole::Vae), Some("wan_2.1_vae.safetensors"));
+        for alone in ["krea2_turbo-Q8_0.gguf", "Krea-2-Turbo-Q4_K_M.gguf"] {
+            assert_eq!(detect_best(&[alone.to_string()]).unwrap().0.family, "krea2", "{alone}");
+        }
+    }
+
+    #[test]
+    fn flux1_krea_dev_stays_flux1() {
+        let files: Vec<String> = ["flux1-krea-dev-Q4_K_S.gguf", "t5xxl_fp8_e4m3fn.safetensors", "clip_l.safetensors", "ae.safetensors"]
+            .iter().map(|s| s.to_string()).collect();
+        assert_eq!(detect_best(&files).unwrap().0.family, "flux1");
+        assert_eq!(detect_best(&["flux1-krea-dev-Q4_K_S.gguf".to_string()]).unwrap().0.family, "flux1");
+    }
+
+    /// Upstream's `krea2-turbo` server recipe: Euler, CFG 1, 8 steps, 1024x1024.
+    /// Only Turbo is in the catalog, so one profile covers the family; a Raw
+    /// checkpoint gets these too and the user raises the steps.
+    #[test]
+    fn krea2_recipe_and_defaults() {
+        let k = recipe_for("krea2").expect("krea2 recipe must exist");
+        assert!(!k.edits_images, "Krea 2 edits only with a community LoRA; not wired up");
+        assert_eq!((k.vae_format, k.prediction, k.sigmas), (None, None, None));
+        assert_eq!(required_roles(&k), vec![ComponentRole::Diffusion, ComponentRole::Llm, ComponentRole::Vae]);
+        // The encoder is byte-for-byte the one Flux.3 klein pools, so Krea
+        // pools with flux3 and a Flux.3 user downloads only the VAE.
+        let flux3 = recipe_for("flux3").unwrap();
+        let llm = |r: &ModelRecipe| r.shared.iter().find(|s| s.role == ComponentRole::Llm).map(|s| (s.url, s.filename, s.size_bytes));
+        assert_eq!(llm(&k), llm(&flux3));
+        assert_eq!(k.pool_family, "flux3");
+        let vae = k.shared.iter().find(|s| s.role == ComponentRole::Vae).unwrap();
+        assert_eq!((vae.filename, vae.size_bytes), ("wan_2.1_vae.safetensors", 253_815_318));
+        let d = family_defaults("krea2", None).unwrap();
+        assert_eq!((d.steps, d.cfg_scale, d.sampler, d.width, d.height), (8, 1.0, Sampler::Euler, 1024, 1024));
+        assert!(FAMILIES.contains(&"krea2"));
     }
 
     /// Pooling elsewhere is deliberate and rare: it means "this family's shared

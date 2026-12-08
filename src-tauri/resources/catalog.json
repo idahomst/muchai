@@ -217,6 +217,36 @@
       "shared": [],
       "min_vram_mb": 10240,
       "recommended_vram_mb": 16384
+    },
+    {
+      "id": "krea2-turbo-q4km",
+      "name": "Krea 2 Turbo (GGUF Q4_K_M)",
+      "family": "krea2",
+      "license": "krea-2-community-license",
+      "source_url": "https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF",
+      "diffusion": {
+        "url": "https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF/resolve/main/krea2_turbo-Q4_K_M.gguf",
+        "filename": "krea2_turbo-Q4_K_M.gguf",
+        "size_bytes": 7486289184
+      },
+      "shared": [],
+      "min_vram_mb": 8192,
+      "recommended_vram_mb": 12288
+    },
+    {
+      "id": "krea2-turbo-q8",
+      "name": "Krea 2 Turbo (GGUF Q8_0)",
+      "family": "krea2",
+      "license": "krea-2-community-license",
+      "source_url": "https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF",
+      "diffusion": {
+        "url": "https://huggingface.co/vantagewithai/Krea-2-Turbo-GGUF/resolve/main/krea2_turbo-Q8_0.gguf",
+        "filename": "krea2_turbo-Q8_0.gguf",
+        "size_bytes": 13705958688
+      },
+      "shared": [],
+      "min_vram_mb": 12288,
+      "recommended_vram_mb": 16384
     }
   ]
 }
