@@ -45,6 +45,7 @@ pub fn default_config() -> AppConfig {
         extra_model_dirs: Vec::new(),
         gpu_device: None,
         params_expanded: false,
+        history_visible: true,
         theme: Theme::Dark,
         onboarded: false,
         hf_token: None,
@@ -245,6 +246,35 @@ mod tests {
         .unwrap();
         let cfg = load_config_from(&path);
         assert!(!cfg.params_expanded, "missing params_expanded must default to false (collapsed)");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn history_visible_defaults_to_true_for_old_configs() {
+        let dir = std::env::temp_dir().join(format!("fridai-cfg-hv-{}", std::process::id()));
+        let path = dir.join("config.json");
+        std::fs::create_dir_all(&dir).unwrap();
+        // A pre-feature config file: no history_visible key.
+        std::fs::write(
+            &path,
+            r#"{"sd_binary_path":null,"default_model_path":null,"gallery_dir":"/tmp/g","last_request":{"model":{"type":"single_file","path":""},"prompt":"","negative_prompt":"","steps":20,"cfg_scale":7.0,"sampler":"euler_a","width":512,"height":512,"seed":-1,"batch_count":1}}"#,
+        )
+        .unwrap();
+        let cfg = load_config_from(&path);
+        assert!(cfg.history_visible, "missing history_visible must default to shown");
+        assert!(default_config().history_visible, "a fresh install shows history");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn history_visible_round_trips() {
+        let dir = std::env::temp_dir().join(format!("fridai-cfg-hv2-{}", std::process::id()));
+        let path = dir.join("config.json");
+        let mut cfg = default_config();
+        cfg.history_visible = false;
+        save_config_to(&path, &cfg).unwrap();
+        let back = load_config_from(&path);
+        assert!(!back.history_visible);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

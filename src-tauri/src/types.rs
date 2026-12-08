@@ -395,6 +395,10 @@ pub struct AppConfig {
     /// `false` (collapsed) for new and pre-feature config files.
     #[serde(default)]
     pub params_expanded: bool,
+    /// Whether the history column beside the image is shown. Defaults to
+    /// `true`; pre-feature config files lack this key and show it.
+    #[serde(default = "default_true")]
+    pub history_visible: bool,
     /// UI color theme. Defaults to Dark; pre-feature config files lack this key
     /// and deserialize as Dark.
     #[serde(default)]
@@ -642,6 +646,7 @@ mod tests {
             "extra_model_dirs": [],
             "gpu_device": null,
             "params_expanded": false,
+            "history_visible": true,
             "theme": "dark",
             "onboarded": false,
             "hf_token": "hf_abc123",
@@ -681,6 +686,7 @@ mod tests {
             "extra_model_dirs": [],
             "gpu_device": null,
             "params_expanded": false,
+            "history_visible": true,
             "theme": "dark",
             "onboarded": false,
             "last_request": {

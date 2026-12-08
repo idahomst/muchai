@@ -1,0 +1,53 @@
+// Pure helpers for the workspace layout (top bars, composer, history column).
+// No runtime imports: tests/ui/*.test.mjs load this file directly with Node's
+// built-in type stripping, which cannot resolve extension-less or $lib paths.
+
+/** The image area never shrinks below this; the prompt's cap gives way first. */
+export const MIN_IMAGE_PX = 180;
+/** The prompt box never caps below about three lines. */
+export const MIN_PROMPT_PX = 64;
+
+/** At CFG 1 the engine ignores the negative prompt, so there is nothing to show. */
+export function showNegativeToggle(cfg: number): boolean {
+  return cfg > 1;
+}
+
+export function sizeLabel(w: number, h: number): string {
+  return `${w} × ${h}`;
+}
+
+export function seedLabel(seed: number): string {
+  return seed === -1 ? "Seed random" : `Seed ${seed}`;
+}
+
+/** 6 → "6", 4.5 → "4.5", 0.75 → "0.75" (no float noise, no trailing zeros). */
+export function numLabel(n: number): string {
+  return String(Number(n.toFixed(2)));
+}
+
+/** Whether the size still equals the one a just-picked picture suggested. */
+export function sizeFromPicture(
+  w: number,
+  h: number,
+  suggested: { width: number; height: number } | null,
+): boolean {
+  return suggested !== null && suggested.width === w && suggested.height === h;
+}
+
+/**
+ * Tallest the prompt may grow: 40% of the window, but never so tall that the
+ * image drops under MIN_IMAGE_PX, and never under MIN_PROMPT_PX. `fixedPx` is
+ * everything else stacked vertically (bars, composer chrome, status bar).
+ */
+export function promptCap(viewportH: number, fixedPx: number): number {
+  return Math.max(MIN_PROMPT_PX, Math.min(0.4 * viewportH, viewportH - fixedPx - MIN_IMAGE_PX));
+}
+
+export const SIZE_PRESETS: { label: string; width: number; height: number }[] = [
+  { label: "Square", width: 1024, height: 1024 },
+  { label: "Landscape", width: 1152, height: 896 },
+  { label: "Portrait", width: 896, height: 1152 },
+  { label: "Wide", width: 1344, height: 768 },
+  { label: "Tall", width: 768, height: 1344 },
+  { label: "Small", width: 512, height: 512 },
+];
