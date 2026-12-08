@@ -2,7 +2,7 @@
   import { get } from "svelte/store";
   import { currentImage, currentItem, history, livePreview, library, selectedModelId,
            editFamilies, request, catalogHighlightId, revealModelPicker,
-           pendingRun, viewingLive } from "../stores";
+           pendingRun, viewingLive, refSuggestedSize } from "../stores";
   import { deleteImage, listHistory, imageSrc, openFolder, pickRefImage } from "../api";
 
   let { onNeedEditModel }: { onNeedEditModel: () => void } = $props();
@@ -129,6 +129,7 @@
         width: info.suggested_width,
         height: info.suggested_height,
       }));
+      refSuggestedSize.set({ path: info.path, width: info.suggested_width, height: info.suggested_height });
       document.getElementById("prompt")?.focus();
     } catch (e) {
       error = String(e);

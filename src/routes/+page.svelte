@@ -12,7 +12,7 @@
   import type { LibraryEntry, LoraInfo } from "$lib/types";
   import RefImagePanel from "$lib/components/RefImagePanel.svelte";
   import PromptPanel from "$lib/components/PromptPanel.svelte";
-  import SettingsPanel from "$lib/components/SettingsPanel.svelte";
+  import SettingsChips from "$lib/components/SettingsChips.svelte";
   import GenerateBar from "$lib/components/GenerateBar.svelte";
   import ImagePreview from "$lib/components/ImagePreview.svelte";
   import ParamsPanel from "$lib/components/ParamsPanel.svelte";
@@ -148,15 +148,14 @@
 <main class="app">
   <TopBar onHelp={() => (showHelp = true)} onPrefs={() => (showPrefs = true)}
     onNewModel={() => (showNew = true)} onEditModel={(e) => (editing = e)}
-    onAddLora={() => (showAddLora = true)} onEditLora={(l) => (editingLora = l)} />
+    onAddLora={() => (showAddLora = true)} onEditLora={(l) => (editingLora = l)}>
+    <SettingsChips />
+  </TopBar>
   <div class="work">
   <aside class="controls">
     <div class="panel-body">
       <RefImagePanel />
       <PromptPanel />
-      <div class="divider"></div>
-      <p class="section">Parameters</p>
-      <SettingsPanel />
     </div>
     <div class="panel-foot">
       <GenerateBar />
@@ -229,9 +228,6 @@
   .panel-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:16px;
     display:flex; flex-direction:column;
     scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
-  .divider { height:1px; background:var(--border); margin:20px -16px; }
-  .section { font-size:10.5px; letter-spacing:.05em; text-transform:uppercase;
-    font-weight:600; color:var(--text-muted); margin:0 0 12px; }
 
   .panel-foot { flex:0 0 auto; padding:12px 16px; border-top:1px solid var(--border);
     background:var(--surface); }

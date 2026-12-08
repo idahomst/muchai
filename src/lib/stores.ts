@@ -5,6 +5,10 @@ import { listLibrary, listLoras, addCatalogModel } from "./api";
 
 export const request = writable<GenerationRequest>(defaultRequest());
 export const settings = writable<AppConfig | null>(null);
+// The size a just-picked reference picture suggested, keyed by its path, so
+// the size chip can say "this came from your picture" — and stop saying it
+// once the size is changed or a different picture is attached.
+export const refSuggestedSize = writable<{ path: string; width: number; height: number } | null>(null);
 export const history = writable<GalleryItem[]>([]);
 export const gpuDevices = writable<GpuDevice[]>([]);
 export const currentImage = writable<string | null>(null); // converted asset src

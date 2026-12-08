@@ -1,7 +1,7 @@
 <script lang="ts">
   import { get } from "svelte/store";
   import { getCurrentWebview } from "@tauri-apps/api/webview";
-  import { request, isEditingModel } from "../stores";
+  import { request, isEditingModel, refSuggestedSize } from "../stores";
   import { pickRefImage, pickRefImageDialog, imageSrc } from "../api";
   import type { RefImageInfo } from "../types";
   import { HELP } from "../helpText";
@@ -49,6 +49,7 @@
         width: got.suggested_width,
         height: got.suggested_height,
       }));
+      refSuggestedSize.set({ path: got.path, width: got.suggested_width, height: got.suggested_height });
       note = `Size matched to your image — ${got.suggested_width}×${got.suggested_height}`;
     } catch (e) {
       error = String(e);
@@ -65,6 +66,7 @@
 
   function clear() {
     request.update((r) => ({ ...r, ref_images: [] }));
+    refSuggestedSize.set(null);
     info = null;
     note = null;
     error = null;
