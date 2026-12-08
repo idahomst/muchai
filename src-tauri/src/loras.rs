@@ -165,7 +165,7 @@ pub fn unique_name(models_dir: &Path, index: &LoraIndex, base: &str) -> String {
     format!("{base}-{}", uuid::Uuid::new_v4())
 }
 
-/// A filesystem-safe unique LoRA id. Mirrors `commands::new_model_id`.
+/// A filesystem-safe unique LoRA id.
 pub fn new_lora_id() -> String {
     format!("lora-{}", uuid::Uuid::new_v4())
 }

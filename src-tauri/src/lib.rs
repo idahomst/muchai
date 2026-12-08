@@ -19,6 +19,7 @@ mod library;
 mod lora_detect;
 mod loras;
 mod manifest;
+mod model_names;
 mod models;
 mod progress_parser;
 mod recipes;
@@ -112,8 +113,22 @@ fn badge_tag(update: Option<commands::EngineUpdate>, seen: Option<&str>) -> Opti
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     config::migrate_legacy_data_dirs();
-    let initial = config::load_config_from(&config::config_file_path());
+    let mut initial = config::load_config_from(&config::config_file_path());
     let gallery_dir = initial.gallery_dir.clone();
+    // Once per install in practice: renames legacy `model-<uuid>` folders to
+    // readable names (and updates history sidecars) before anything reads them.
+    let renamed = model_names::migrate_uuid_folders(
+        std::path::Path::new(&initial.models_dir),
+        std::path::Path::new(&gallery_dir),
+    );
+    for (old, new) in &renamed {
+        eprintln!("renamed model folder {old} -> {new}");
+    }
+    // The restored request must follow the rename, or the app would start with
+    // no model selected.
+    if model_names::remap_id(&mut initial.last_request.model_id, &renamed) {
+        let _ = config::save_config_to(&config::config_file_path(), &initial);
+    }
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

@@ -857,11 +857,6 @@ fn gpu_hang_hint(stderr_tail: &str, width: u32, height: u32) -> Option<String> {
     ))
 }
 
-/// A filesystem-safe unique model id.
-fn new_model_id() -> String {
-    format!("model-{}", uuid::Uuid::new_v4())
-}
-
 /// Pick the auth token for a download URL by host. HuggingFace → `hf_token`;
 /// Civitai → `civitai_token`; anything else → no token (empty string).
 /// Bearer auth is applied by `downloader::download_to` only when non-empty.
@@ -1175,11 +1170,11 @@ pub async fn add_url_model(
     if models_dir.as_os_str().is_empty() {
         return Err("models directory is not set".into());
     }
-    let id = new_model_id();
+    let filename = downloader::derive_filename(None, &url);
+    let id = crate::model_names::new_model_folder(&models_dir, &name, &filename);
     let model_dir = safe_child_dir(&models_dir, &id).ok_or_else(|| "invalid model id".to_string())?;
     std::fs::create_dir_all(&model_dir).map_err(|e| e.to_string())?;
 
-    let filename = downloader::derive_filename(None, &url);
     let dest = model_dir.join(&filename);
 
     let cancel = state.download_cancel.clone();
@@ -1468,11 +1463,11 @@ pub fn add_local_model(
     if !src.is_file() {
         return Err(format!("no such file: {diffusion_path}"));
     }
-    let id = new_model_id();
+    let filename = basename(&diffusion_path);
+    let id = crate::model_names::new_model_folder(&models_dir, &name, &filename);
     let model_dir = safe_child_dir(&models_dir, &id).ok_or_else(|| "invalid model id".to_string())?;
     std::fs::create_dir_all(&model_dir).map_err(|e| e.to_string())?;
 
-    let filename = basename(&diffusion_path);
     let fam = family.unwrap_or_else(|| infer_single_file_family(&filename));
     let mut components = manifest::ManifestComponents::default();
     // Referenced-local: store the ABSOLUTE path (not relativized).
@@ -2990,11 +2985,6 @@ mod tests {
         assert_eq!(f.prediction.as_deref(), Some("flux_flow"));
         // Unknown families stay empty rather than inventing a flag.
         assert_eq!(flags_for_family("sd15"), manifest::ManifestFlags::default());
-    }
-
-    #[test]
-    fn new_model_id_is_unique() {
-        assert_ne!(new_model_id(), new_model_id());
     }
 
     #[test]
