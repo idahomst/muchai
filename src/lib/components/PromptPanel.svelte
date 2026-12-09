@@ -3,7 +3,7 @@
   import { request, isEditingModel } from "../stores";
   import { HELP } from "../helpText";
   import InfoHint from "./InfoHint.svelte";
-  import { showNegativeToggle, promptCap } from "../workspace";
+  import { negativeIgnored, promptCap } from "../workspace";
 
   // The prompt box grows with its text up to a cap (40% of the window, never
   // squeezing the image under its minimum), then scrolls inside itself. The
@@ -14,7 +14,8 @@
   // that mirrors the backend's gate. An edit-capable model also generates from
   // scratch, so the field is an instruction only while a picture is attached.
   const editing = $derived($isEditingModel && $request.ref_images.length > 0);
-  const showNeg = $derived(negOpen && showNegativeToggle($request.cfg_scale));
+  const showNeg = $derived(negOpen);
+  const negIgnored = $derived(negativeIgnored($request.cfg_scale));
 
   let ta = $state<HTMLTextAreaElement>();
 
@@ -96,10 +97,11 @@
       : "a lovely cat, oil painting"}></textarea>
 </div>
 {#if showNeg}
-  <div class="field neg">
+  <div class="field neg" class:ignored={negIgnored}>
     <div class="flabel">
       <label for="neg">Negative prompt</label>
       <InfoHint text={HELP.negativePrompt} label="About the negative prompt" />
+      {#if negIgnored}<span class="note">ignored at CFG 1</span>{/if}
       <button type="button" class="clear" title="Clear negative prompt"
         disabled={!$request.negative_prompt}
         onclick={() => ($request.negative_prompt = "")}>Clear</button>
@@ -110,6 +112,10 @@
 
 <style>
   .field.neg { margin-top:10px; }
+  /* Still editable — the text is kept for when CFG goes back up — but grayed,
+     because at CFG 1 the engine does not use it. */
+  .field.neg.ignored textarea { color:var(--text-faint); background:var(--bg); }
+  .note { margin-left:8px; font-size:11px; color:var(--text-faint); }
   .flabel { display:flex; align-items:center; margin-bottom:5px; }
   .flabel label { font-size:11px; letter-spacing:.03em; text-transform:uppercase;
     font-weight:600; color:var(--text-muted); cursor:default; }

@@ -76,11 +76,10 @@ Subject, setting, lighting, style. Any of them you leave out, the model chooses
 for you.
 
 There is also a **Negative prompt**, for things you do *not* want — `blurry`,
-`text`, `extra fingers`. It hides behind **▸ Negative prompt** under the prompt,
-and only appears when **CFG** is above 1: at CFG 1, which is what the newer,
-faster models use, the negative prompt is simply ignored. So most of the time
-you will not see it, and that is the right answer rather than a missed
-opportunity.
+`text`, `extra fingers`. It opens from **▸ Negative prompt** under the prompt.
+When **CFG** is 1, which is what the newer, faster models use, the negative
+prompt is simply ignored, so it is shown grayed out — leaving it empty is then
+the right answer rather than a missed opportunity.
 
 ## Step 3 — Press Generate
 

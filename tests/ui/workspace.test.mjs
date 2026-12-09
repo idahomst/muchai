@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  showNegativeToggle, sizeLabel, seedLabel, numLabel, sizeFromPicture, promptCap, SIZE_PRESETS, parseSeed,
+  negativeIgnored, sizeLabel, seedLabel, numLabel, sizeFromPicture, promptCap, SIZE_PRESETS, parseSeed,
 } from "../../src/lib/workspace.ts";
 
-test("negative toggle only above CFG 1", () => {
-  assert.equal(showNegativeToggle(1), false);
-  assert.equal(showNegativeToggle(0.5), false);
-  assert.equal(showNegativeToggle(1.5), true);
+test("the negative prompt is ignored (shown grayed) at CFG 1 or below", () => {
+  assert.equal(negativeIgnored(1), true);
+  assert.equal(negativeIgnored(0.5), true);
+  assert.equal(negativeIgnored(1.5), false);
 });
 test("labels", () => {
   assert.equal(sizeLabel(1024, 732), "1024 × 732");

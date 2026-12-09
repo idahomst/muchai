@@ -9,9 +9,10 @@ export const MIN_IMAGE_PX = 180;
  *  the prompt scrolls inside itself rather than the page scrolling. */
 export const MIN_PROMPT_PX = 40;
 
-/** At CFG 1 the engine ignores the negative prompt, so there is nothing to show. */
-export function showNegativeToggle(cfg: number): boolean {
-  return cfg > 1;
+/** At CFG 1 (or below) the engine ignores the negative prompt. It stays
+ *  visible and editable, only grayed, so the user sees it has no effect. */
+export function negativeIgnored(cfg: number): boolean {
+  return cfg <= 1;
 }
 
 export function sizeLabel(w: number, h: number): string {
