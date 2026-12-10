@@ -1,0 +1,37 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  addPictures, removePicture, movePicture, replacePicture, withBase, baseChanged, MAX_PICTURES,
+} from "../../src/lib/pictures.ts";
+
+test("the limit is 3 pictures", () => assert.equal(MAX_PICTURES, 3));
+test("adds in order, skips duplicates, refuses past the limit", () => {
+  assert.deepEqual(addPictures([], ["a", "b"]), { list: ["a", "b"], refused: 0 });
+  assert.deepEqual(addPictures(["a"], ["a", "b"]), { list: ["a", "b"], refused: 0 });
+  assert.deepEqual(addPictures(["a", "b"], ["c", "d", "e"]), { list: ["a", "b", "c"], refused: 2 });
+});
+test("removing Picture 1 promotes Picture 2", () => {
+  assert.deepEqual(removePicture(["a", "b", "c"], 0), ["b", "c"]);
+  assert.deepEqual(removePicture(["a"], 0), []);
+});
+test("moves one place, not past either end", () => {
+  assert.deepEqual(movePicture(["a", "b", "c"], 1, -1), ["b", "a", "c"]);
+  assert.deepEqual(movePicture(["a", "b", "c"], 1, 1), ["a", "c", "b"]);
+  assert.deepEqual(movePicture(["a", "b"], 0, -1), ["a", "b"]);
+  assert.deepEqual(movePicture(["a", "b"], 1, 1), ["a", "b"]);
+});
+test("replace keeps the slot; a path already elsewhere is refused", () => {
+  assert.deepEqual(replacePicture(["a", "b"], 1, "c"), ["a", "c"]);
+  assert.deepEqual(replacePicture(["a", "b"], 1, "a"), ["a", "b"]);
+});
+test("edit-this-image makes the image Picture 1 and keeps the rest", () => {
+  assert.deepEqual(withBase([], "x"), ["x"]);
+  assert.deepEqual(withBase(["a", "b", "c"], "x"), ["x", "b", "c"]);
+  assert.deepEqual(withBase(["a", "b", "c"], "b"), ["b", "c"]);
+});
+test("base changes only when Picture 1 is a different file", () => {
+  assert.equal(baseChanged(["a", "b"], ["b"]), true);
+  assert.equal(baseChanged(["a"], ["a", "b"]), false);
+  assert.equal(baseChanged(["a"], []), false);
+  assert.equal(baseChanged([], ["a"]), true);
+});
