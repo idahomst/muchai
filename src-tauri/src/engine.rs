@@ -1,6 +1,7 @@
 use crate::command_builder::{build_args, EngineOptions};
 use crate::progress_parser::{
-    parse_image_seed_line, parse_lora_warning_line, parse_progress_line, parse_resolved_seed_line,
+    parse_image_seed_line, parse_images_saved_line, parse_lora_warning_line, parse_progress_line,
+    parse_resolved_seed_line,
 };
 use crate::types::{GenerationRequest, ProgressUpdate};
 use std::io::{BufReader, Read};
@@ -22,6 +23,21 @@ pub enum GenError {
     /// not a failure — callers treat it as a clean no-op, not an error.
     #[error("generation cancelled")]
     Cancelled,
+    /// The engine saved every image and then crashed while shutting down — on
+    /// NVIDIA, inside the graphics driver's own exit code. The images are fine;
+    /// callers treat this as success and tell the user what happened.
+    #[error("engine crashed after saving its images")]
+    CrashedAfterSave { seeds: Vec<i64>, stderr_tail: String },
+}
+
+/// Whether a failed exit still delivered the run: the process was killed by a
+/// signal (a crash, not the engine reporting an error) *after* announcing that
+/// all of the requested images were saved.
+pub fn saved_then_crashed(killed_by_signal: bool, saved: Option<(u32, u32)>, expected: u32) -> bool {
+    match saved {
+        Some((done, total)) => killed_by_signal && done == total && done >= expected.max(1),
+        None => false,
+    }
 }
 
 /// Slot holding the running child so a separate `cancel` call can kill it.
@@ -213,6 +229,7 @@ pub fn run_generation<F: FnMut(ProgressUpdate), N: FnMut(String)>(
 
     let mut seeds: Vec<(u32, i64)> = Vec::new();
     let mut base_seed: Option<i64> = None;
+    let mut saved: Option<(u32, u32)> = None;
     for line in rx {
         if let Some(update) = parse_progress_line(&line) {
             on_progress(update);
@@ -222,6 +239,8 @@ pub fn run_generation<F: FnMut(ProgressUpdate), N: FnMut(String)>(
             base_seed = Some(b);
         } else if let Some(name) = parse_lora_warning_line(&line) {
             on_notice(name);
+        } else if let Some(tally) = parse_images_saved_line(&line) {
+            saved = Some(tally);
         }
     }
     let _ = h_out.join();
@@ -234,7 +253,13 @@ pub fn run_generation<F: FnMut(ProgressUpdate), N: FnMut(String)>(
     let mut child = slot.lock().unwrap().take().ok_or(GenError::Cancelled)?;
     let status = child.wait().map_err(|e| GenError::Spawn(e.to_string()))?;
 
-    if status.success() {
+    #[cfg(unix)]
+    let killed_by_signal = std::os::unix::process::ExitStatusExt::signal(&status).is_some();
+    #[cfg(not(unix))]
+    let killed_by_signal = false;
+    let delivered = saved_then_crashed(killed_by_signal, saved, req.batch_count.max(1));
+
+    if status.success() || delivered {
         seeds.sort_by_key(|(i, _)| *i);
         let mut per_image: Vec<i64> = seeds.into_iter().map(|(_, s)| s).collect();
         // Fallback: some engine builds omit the per-image "generating image:
@@ -248,6 +273,11 @@ pub fn run_generation<F: FnMut(ProgressUpdate), N: FnMut(String)>(
             if let Some(base) = base_seed {
                 per_image = (0..batch).map(|i| base + i as i64).collect();
             }
+        }
+        if delivered && !status.success() {
+            let tail = h_err_lines.lock().unwrap();
+            let joined = tail.iter().rev().take(20).rev().cloned().collect::<Vec<_>>().join("\n");
+            return Err(GenError::CrashedAfterSave { seeds: per_image, stderr_tail: joined });
         }
         Ok(per_image)
     } else {
@@ -264,6 +294,21 @@ pub fn run_generation<F: FnMut(ProgressUpdate), N: FnMut(String)>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_crash_after_every_image_was_saved_counts_as_saved() {
+        // The NVIDIA case: SIGSEGV in the driver during exit, after "1/1 images saved".
+        assert!(saved_then_crashed(true, Some((1, 1)), 1));
+        assert!(saved_then_crashed(true, Some((4, 4)), 4));
+    }
+
+    #[test]
+    fn anything_short_of_that_is_still_a_failure() {
+        assert!(!saved_then_crashed(true, None, 1), "crashed before saving");
+        assert!(!saved_then_crashed(true, Some((2, 4)), 4), "only some images saved");
+        assert!(!saved_then_crashed(true, Some((1, 1)), 4), "fewer images than asked for");
+        assert!(!saved_then_crashed(false, Some((1, 1)), 1), "a plain non-zero exit is the engine's own error");
+    }
     use std::ffi::OsStr;
     use std::sync::OnceLock;
 
@@ -476,6 +521,48 @@ mod tests {
             |_| {},
         );
         assert_eq!(res.unwrap(), vec![1648302913]);
+    }
+
+    #[test]
+    fn a_segfault_after_images_saved_is_reported_as_crashed_after_save() {
+        // The NVIDIA exit crash, end to end: the engine announces the saved
+        // image, then dies by SIGSEGV. The run must not come back as a failure.
+        let _guard = spawn_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let bin = write_fake_engine(
+            "#!/bin/sh\necho '  seed: 7,'\necho '[I] 1/1 images saved --- main.cpp:571'\nkill -SEGV $$\n",
+            "exitcrash",
+        );
+        let slot: ChildSlot = Arc::new(Mutex::new(None));
+        let res = run_generation(
+            &bin,
+            &GenerationRequest::default(),
+            Path::new("/tmp/ignored.png"),
+            RunOptions { backend: None, opts: EngineOptions::default() },
+            &slot,
+            |_| {},
+            |_| {},
+        );
+        match res {
+            Err(GenError::CrashedAfterSave { seeds, .. }) => assert_eq!(seeds, vec![7]),
+            other => panic!("expected CrashedAfterSave, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_segfault_before_saving_is_still_a_failure() {
+        let _guard = spawn_lock().lock().unwrap_or_else(|e| e.into_inner());
+        let bin = write_fake_engine("#!/bin/sh\necho 'sampling'\nkill -SEGV $$\n", "earlycrash");
+        let slot: ChildSlot = Arc::new(Mutex::new(None));
+        let res = run_generation(
+            &bin,
+            &GenerationRequest::default(),
+            Path::new("/tmp/ignored.png"),
+            RunOptions { backend: None, opts: EngineOptions::default() },
+            &slot,
+            |_| {},
+            |_| {},
+        );
+        assert!(matches!(res, Err(GenError::NonZero { .. })), "got {res:?}");
     }
 
     #[test]

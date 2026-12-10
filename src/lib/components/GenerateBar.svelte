@@ -2,7 +2,7 @@
   import { get } from "svelte/store";
   import { onMount } from "svelte";
   import { request, genStatus, history, currentImage, currentItem, settings, gpuDevices, livePreview, loras, engineInstalling, pendingRun, viewingLive } from "../stores";
-  import { generate, cancelGeneration, imageSrc, listHistory, onProgress, onPreview, onLoraMissing, engineSelect, engineStatus } from "../api";
+  import { generate, cancelGeneration, imageSrc, listHistory, onProgress, onPreview, onLoraMissing, onCrashedAfterSave, engineSelect, engineStatus } from "../api";
   import { modelIsSet } from "../types";
 
 
@@ -44,6 +44,10 @@
   // cleared when the run ends: the image lands looking normal, so the note has
   // to outlive the run. Cleared when the next one starts.
   let missingLoras: string[] = [];
+  // The engine crashed while closing, after the picture was saved. Kept after
+  // the run like the LoRA note (the image looks normal, so the note has to
+  // outlive the run); cleared when the next one starts.
+  let crashedAfterSave = false;
 
   // Absolute path the engine writes the live draft to for the current run;
   // null when preview is off or no run is active. Set by the onPreview event.
@@ -68,6 +72,7 @@
     genStatus.set({ kind: "running", progress: null });
     errorDismissed = false;
     missingLoras = [];
+    crashedAfterSave = false;
     previewPath = null;
     livePreview.set(null);
     // The pending tile appears now and is the selected one, so pressing
@@ -159,8 +164,9 @@
       const label = get(loras).find((l) => l.name === name)?.display_name ?? name;
       if (!missingLoras.includes(label)) missingLoras = [...missingLoras, label];
     });
+    const unCrash = onCrashedAfterSave(() => { crashedAfterSave = true; });
     window.addEventListener("keydown", onKey);
-    return () => { un.then((f) => f()); unPreview.then((f) => f()); unLora.then((f) => f()); window.removeEventListener("keydown", onKey); };
+    return () => { un.then((f) => f()); unPreview.then((f) => f()); unLora.then((f) => f()); unCrash.then((f) => f()); window.removeEventListener("keydown", onKey); };
   });
 </script>
 
@@ -177,6 +183,15 @@
     <div class="cpu-note" role="status">Running on CPU — this will be much slower.</div>
   {/if}
 
+  {#if crashedAfterSave}
+    <div class="info-note" role="status">
+      <span>Your picture is saved and fine. Right after saving it, the image engine
+      crashed while closing — a known fault in some graphics drivers (seen with
+      NVIDIA), not a problem with your picture. If it happens often, a graphics
+      driver update may help.</span>
+      <button class="error-x" aria-label="Dismiss" on:click={() => (crashedAfterSave = false)}>✕</button>
+    </div>
+  {/if}
   {#if missingLoras.length > 0}
     <div class="cpu-note" role="status">
       {missingLoras.length === 1 ? "This LoRA was not found" : "These LoRAs were not found"}:
@@ -259,6 +274,11 @@
   .revert { position:sticky; top:0; flex:0 0 auto; font:inherit; font-size:11px;
     padding:2px 8px; white-space:nowrap; cursor:pointer; }
   .revert:disabled { opacity:.5; cursor:default; }
+  /* Informational, not a warning: the run succeeded. */
+  .info-note { margin-bottom:.5rem; padding:.4rem .5rem; border-radius:6px; background:var(--card);
+    border:1px solid var(--border); color:var(--text-muted); font-size:.75rem; line-height:1.4;
+    display:flex; align-items:flex-start; gap:.5rem; }
+  .info-note span { flex:1; }
   .cpu-note { margin-bottom:.5rem; padding:.4rem .5rem; border-radius:6px; background:var(--warn-tint);
     color:var(--warn); font-size:.75rem; }
 </style>

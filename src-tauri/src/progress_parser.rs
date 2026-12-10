@@ -113,9 +113,28 @@ pub fn parse_lora_warning_line(line: &str) -> Option<String> {
     Some(name.to_string())
 }
 
+/// Parse the engine's closing tally, e.g. "[I] 1/1 images saved --- main.cpp:571",
+/// as (saved, total). It is the last thing the engine says before it shuts the
+/// GPU down, which is what makes it the evidence that a crash after it lost
+/// nothing.
+pub fn parse_images_saved_line(line: &str) -> Option<(u32, u32)> {
+    let before = line.split(" images saved").next().filter(|_| line.contains(" images saved"))?;
+    let frac = before.rsplit(|c: char| c.is_whitespace()).next()?;
+    let (a, b) = frac.split_once('/')?;
+    Some((a.parse().ok()?, b.parse().ok()?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn images_saved_line_gives_saved_and_total() {
+        assert_eq!(parse_images_saved_line("[I] 1/1 images saved --- main.cpp:571"), Some((1, 1)));
+        assert_eq!(parse_images_saved_line("[INFO ] main.cpp:556 - 3/4 images saved"), Some((3, 4)));
+        assert_eq!(parse_images_saved_line("[I] save result image 0 to '/x.png' (success)"), None);
+        assert_eq!(parse_images_saved_line("sampling 4/4"), None);
+    }
 
     #[test]
     fn parses_a_progress_bar_line() {
