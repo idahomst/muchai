@@ -545,6 +545,14 @@ pub async fn generate(
 
     let result = joined.map_err(|e| e.to_string())?;
 
+    // A crash after every image was saved (the NVIDIA driver failing during
+    // exit) delivered the run: keep the images, and tell the user plainly
+    // what happened instead of reporting a failure that did not happen.
+    let (result, crash_tail) = match result {
+        Err(GenError::CrashedAfterSave { seeds, stderr_tail }) => (Ok(seeds), Some(stderr_tail)),
+        other => (other, None),
+    };
+
     match result {
         Ok(seeds) => {
             // For batch_count > 1 the engine writes "{id}_0.png", "{id}_1.png", …;
@@ -562,6 +570,11 @@ pub async fn generate(
                 produced.push((0, image_path.clone()));
             }
             if produced.is_empty() {
+                // The engine claimed it saved the images, yet none are there:
+                // then the crash is the story, so report it as the failure.
+                if let Some(tail) = crash_tail {
+                    return Err(format!("Image generation failed (the engine crashed):\n{}", tail.trim()));
+                }
                 return Err("Engine finished but no image file was found.".to_string());
             }
 
@@ -608,6 +621,9 @@ pub async fn generate(
                 let mut c = state.config.lock().unwrap();
                 c.last_request = request.clone();
                 let _ = config::save_config_to(&config::config_file_path(), &c);
+            }
+            if crash_tail.is_some() {
+                let _ = app.emit("generation:crashed_after_save", ());
             }
             Ok(items)
         }

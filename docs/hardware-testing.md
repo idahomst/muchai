@@ -199,8 +199,9 @@ ends with `NVVM compilation failed: 3`, and `coredumpctl` puts it in the NVIDIA
 driver's SPIR-V compiler thread (`libnvidia-glvkspirv.so.620.70.10` <-
 `libnvidia-glcore.so`), during process exit. The same command on the old
 engine (`master-1017-be48649`) exited 0. Not reproduced in 4 reruns,
-including 2 with a cold shader cache. If it recurs, MuchAI reports a failed
-generation even though the image was written.
+including 2 with a cold shader cache. MuchAI now treats a crash (killed by a
+signal) after "N/N images saved" as a saved run and shows a plain note that the
+driver crashed while closing; a crash before that line is still a failure.
 
 ### Desktop, RTX 3060 (2026-12-08, engine master-1204-682da3a): new catalog models
 

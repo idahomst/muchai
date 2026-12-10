@@ -43,6 +43,12 @@ export const onPreview = (cb: (path: string) => void): Promise<UnlistenFn> =>
 export const onLoraMissing = (cb: (name: string) => void): Promise<UnlistenFn> =>
   listen<string>("generation:lora_missing", (e) => cb(e.payload));
 
+/** Fires when the engine crashed while shutting down *after* every image was
+ *  saved (seen with NVIDIA drivers). The run succeeded; the user is told what
+ *  happened in plain words rather than shown a failure. */
+export const onCrashedAfterSave = (cb: () => void): Promise<UnlistenFn> =>
+  listen("generation:crashed_after_save", () => cb());
+
 export const onSystemStats = (cb: (s: SystemStats) => void): Promise<UnlistenFn> =>
   listen<SystemStats>("system:stats", (e) => cb(e.payload));
 
