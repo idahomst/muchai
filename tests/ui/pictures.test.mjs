@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  addPictures, removePicture, movePicture, replacePicture, withBase, baseChanged, MAX_PICTURES,
+  addPictures, removePicture, movePicture, replacePicture, replaceFile, withBase, baseChanged, MAX_PICTURES,
 } from "../../src/lib/pictures.ts";
 
 test("the limit is 3 pictures", () => assert.equal(MAX_PICTURES, 3));
 test("adds in order, skips duplicates, refuses past the limit", () => {
-  assert.deepEqual(addPictures([], ["a", "b"]), { list: ["a", "b"], refused: 0 });
-  assert.deepEqual(addPictures(["a"], ["a", "b"]), { list: ["a", "b"], refused: 0 });
-  assert.deepEqual(addPictures(["a", "b"], ["c", "d", "e"]), { list: ["a", "b", "c"], refused: 2 });
+  assert.deepEqual(addPictures([], ["a", "b"]), { list: ["a", "b"], refused: 0, duplicates: 0 });
+  assert.deepEqual(addPictures(["a"], ["a", "b"]), { list: ["a", "b"], refused: 0, duplicates: 1 });
+  assert.deepEqual(addPictures(["a", "b"], ["c", "d", "e"]), { list: ["a", "b", "c"], refused: 2, duplicates: 0 });
 });
 test("removing Picture 1 promotes Picture 2", () => {
   assert.deepEqual(removePicture(["a", "b", "c"], 0), ["b", "c"]);
@@ -34,4 +34,13 @@ test("base changes only when Picture 1 is a different file", () => {
   assert.equal(baseChanged(["a"], ["a", "b"]), false);
   assert.equal(baseChanged(["a"], []), false);
   assert.equal(baseChanged([], ["a"]), true);
+});
+
+test("replace targets the file, not a slot that moved while the dialog was open", () => {
+  // Replace… on Picture 2 (b); Picture 1 removed meanwhile → b is now at 0.
+  assert.deepEqual(replaceFile(["b", "c"], "b", "x"), ["x", "c"]);
+  // The target itself was removed meanwhile: nothing is replaced.
+  assert.deepEqual(replaceFile(["a", "c"], "b", "x"), ["a", "c"]);
+  // A file already attached elsewhere is still refused.
+  assert.deepEqual(replaceFile(["a", "b"], "b", "a"), ["a", "b"]);
 });

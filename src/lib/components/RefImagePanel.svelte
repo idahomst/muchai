@@ -6,7 +6,7 @@
   import type { RefImageInfo } from "../types";
   import { HELP } from "../helpText";
   import {
-    MAX_PICTURES, addPictures, removePicture, movePicture, replacePicture, baseChanged,
+    MAX_PICTURES, addPictures, removePicture, movePicture, replaceFile, baseChanged,
   } from "../pictures";
   import ChipPopover from "./ChipPopover.svelte";
 
@@ -92,8 +92,9 @@
     error = null;
     try {
       const ok = await inspect(paths);
-      const { list, refused } = addPictures(get(request).ref_images, ok);
+      const { list, refused, duplicates } = addPictures(get(request).ref_images, ok);
       if (refused > 0) error = `Up to ${MAX_PICTURES} pictures.`;
+      else if (duplicates > 0 && duplicates === ok.length) error = "That picture is already attached.";
       await setPictures(list);
     } finally {
       busy = false;
@@ -112,6 +113,8 @@
 
   async function replace(index: number) {
     menuIndex = null;
+    const target = get(request).ref_images[index];
+    if (!target) return;
     const picked = await pickRefImageDialog(startDir());
     if (!picked) return;
     busy = true;
@@ -120,7 +123,8 @@
       const [path] = await inspect([picked]);
       if (!path) return;
       const list = get(request).ref_images;
-      const next = replacePicture(list, index, path);
+      if (!list.includes(target)) return; // removed while the dialog was open
+      const next = replaceFile(list, target, path);
       if (next === list) { error = "That picture is already attached."; return; }
       await setPictures(next);
     } finally {

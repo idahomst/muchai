@@ -9,20 +9,21 @@
 export const MAX_PICTURES = 3;
 
 /** Append `paths` in order, skipping any already attached. `refused` counts the
- *  new paths that did not fit under `max`. */
+ *  new paths that did not fit under `max`; `duplicates` those already there. */
 export function addPictures(
   list: string[],
   paths: string[],
   max = MAX_PICTURES,
-): { list: string[]; refused: number } {
+): { list: string[]; refused: number; duplicates: number } {
   const next = [...list];
   let refused = 0;
+  let duplicates = 0;
   for (const p of paths) {
-    if (next.includes(p)) continue;
+    if (next.includes(p)) { duplicates++; continue; }
     if (next.length >= max) refused++;
     else next.push(p);
   }
-  return { list: next, refused };
+  return { list: next, refused, duplicates };
 }
 
 /** Remove one picture; the ones after it move up (Picture 2 becomes Picture 1). */
@@ -45,6 +46,14 @@ export function replacePicture(list: string[], index: number, path: string): str
   const at = list.indexOf(path);
   if (at !== -1 && at !== index) return list;
   return list.map((p, i) => (i === index ? path : p));
+}
+
+/** Replace the file `target` wherever it is now. The file dialog does not block
+ *  the window, so the list can change while it is open: aim at the file, not
+ *  at the slot it was in. Unchanged if `target` is gone. */
+export function replaceFile(list: string[], target: string, path: string): string[] {
+  const at = list.indexOf(target);
+  return at === -1 ? list : replacePicture(list, at, path);
 }
 
 /** "Edit this image": it becomes Picture 1, replacing the current one, and the
