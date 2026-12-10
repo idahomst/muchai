@@ -191,8 +191,20 @@ every step. On a 12 GB RTX 3060, a 512×512 Flux.3 klein edit took about 24
 seconds of sampling against 12 for the same image from text. The older
 Qwen-Image-Edit is far slower, around 41 seconds a step on that card.
 
+**Several pictures.** Up to 3 can be attached; the composer numbers them in the
+order they are sent to the engine. Picture 1 is the base: the output size
+follows it, and changes whenever Picture 1 does (replaced, removed, or
+reordered with ◀ Earlier / Later ▶). ✎ on a result makes it Picture 1 and keeps
+the others, so you can feed a result back in and keep your parts pictures.
+The Qwen-Image models get each picture tagged with its number (Qwen-Image
+2.1 as `<image1>`, `<image2>`; the older Qwen-Image-Edit as "Picture 1:"), and
+Qwen-Image 2.1 follows "the pear from Picture 2" as written. Flux.3 klein gets
+the pictures in order but untagged; name the part as well ("the red car from
+Picture 2"). Every extra picture adds its own work to every
+step.
+
 **Use recommended** applies each family's values. Output size is
-matched to your input image automatically. An edited result can be
+matched to Picture 1 automatically. An edited result can be
 fed straight back in as the next input, which is usually better than trying to
 express two changes in one instruction.
 

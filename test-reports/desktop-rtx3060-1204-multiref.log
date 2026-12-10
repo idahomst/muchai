@@ -1,0 +1,146 @@
+src-tauri/binaries/engine/sd-cli --diffusion-model ~/.local/share/muchai/models/qwen-image-2.1-q4km/qwen-image-2.1-Q4_K_M.gguf --vae ~/.local/share/muchai/models/shared/qwen-image-2.1/qwen_image_2.1_vae_bf16.safetensors --llm ~/.local/share/muchai/models/shared/qwen-image-2.1/Qwen3VL-8B-Instruct-Q8_0.gguf --llm_vision ~/.local/share/muchai/models/shared/qwen-image-2.1/mmproj-Qwen3VL-8B-Instruct-F16.gguf --ref-image /tmp/mr/apple.png --ref-image /tmp/mr/pear.png -p add\ the\ pear\ from\ Picture\ 2\ next\ to\ the\ apple\ in\ Picture\ 1 -W 512 -H 512 --steps 8 --cfg-scale 4.0 --sampling-method euler --seed 42 --vae-tiling --flash-attn auto\,diffusion=on --backend vulkan1 -v -o /tmp/mr/multiref.png 
+
+[V] version: stable-diffusion.cpp version master-1204-682da3a, commit 682da3a --- main.cpp:606
+ggml_vulkan: Found 2 Vulkan devices:
+ggml_vulkan: 0 = Intel(R) UHD Graphics 770 (ADL-S GT1) (Intel open-source Mesa driver) | uma: 1 | rebar: 1 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 65536 | int dot: 0 | matrix cores: none
+ggml_vulkan: 1 = NVIDIA GeForce RTX 3060 (NVIDIA) | uma: 0 | rebar: 0 | fp16: 1 | bf16: 0 | fp4: 0 | warp size: 32 | shared memory: 49152 | int dot: 0 | matrix cores: KHR_coopmat
+load_backend: loaded Vulkan backend from ~/g/mst/muchai/src-tauri/binaries/engine/libggml-vulkan.so
+load_backend: loaded CPU backend from ~/g/mst/muchai/src-tauri/binaries/engine/libggml-cpu-alderlake.so
+[V] System Info: 
+   SSE3 = 1 |    SSSE3 = 1 |    AVX = 1 |    AVX_VNNI = 1 |    AVX2 = 1 |    F16C = 1 |    FMA = 1 |    BMI2 = 1 |    OPENMP = 1 |    REPACK = 1 |  --- main.cpp:607
+[V] parse '~/.local/share/muchai/models/qwen-image-2.1-q4km/qwen-image-2.1-Q4_K_M.gguf' using gguf format, prefix = '' --- model_loader.cpp:224
+[V] GGUF v3, tensor_count=265, metadata_kv_count=0 --- gguf_reader_ext.h:224
+[I] Detected model family: Qwen Image 2.1 (qwen-image-2.1-Q4_K_M.gguf) --- generation.cpp:139
+[V] parse '~/.local/share/muchai/models/qwen-image-2.1-q4km/qwen-image-2.1-Q4_K_M.gguf' using gguf format, prefix = '' --- model_loader.cpp:224
+[V] GGUF v3, tensor_count=265, metadata_kv_count=0 --- gguf_reader_ext.h:224
+[V] Initializing backend: Vulkan1 --- ggml_extend_backend.cpp:463
+[V] qwen_image_2_1: layers = 32, hidden_size = 4096, context_dim = 4096 --- qwen_image_2_1.hpp:54
+[I] conv2d direct auto: Vulkan1 -> on (probe: im2col 0.154 ms, direct 0.079 ms) --- conv_direct.cpp:82
+[I] conv3d direct auto: Vulkan1 -> on (probe: im2col 0.254 ms, direct 0.213 ms) --- conv_direct.cpp:82
+[I] Diffusion model weights: 4005.00 MiB --- model_runtime.cpp:502
+[V] parse '~/.local/share/muchai/models/shared/qwen-image-2.1/Qwen3VL-8B-Instruct-Q8_0.gguf' using gguf format, prefix = '' --- model_loader.cpp:224
+[V] GGUF v3, tensor_count=399, metadata_kv_count=30 --- gguf_reader_ext.h:224
+[V] parse '~/.local/share/muchai/models/shared/qwen-image-2.1/mmproj-Qwen3VL-8B-Instruct-F16.gguf' using gguf format, prefix = '' --- model_loader.cpp:224
+[V] GGUF v3, tensor_count=352, metadata_kv_count=23 --- gguf_reader_ext.h:224
+[V] llm: num_layers = 36, vocab_size = 151936, hidden_size = 4096, intermediate_size = 12288 --- llm.hpp:460
+[V] enable llm vision --- llm.hpp:2475
+[I] flash attention auto: Vulkan1 -> on (Vulkan NVIDIA RTX) --- flash_attn.cpp:83
+[I] Conditioner model weights: 8775.09 MiB --- model_runtime.cpp:502
+[V] parse '~/.local/share/muchai/models/shared/qwen-image-2.1/qwen_image_2.1_vae_bf16.safetensors' using safetensors format, prefix = '' --- model_loader.cpp:230
+[I] using VAE for encoding / decoding --- component_builders.cpp:187
+[V] Wan VAE convolution type: 3D --- wan_vae.hpp:1328
+[I] VAE weights: 644.38 MiB --- model_runtime.cpp:502
+[V] auto-fit plan: 3 models, 6 phases, 18796.13 MiB RAM for weights --- run_plan.cpp:77
+[V]   Vulkan0: available weight/compute budget 13792.00 MiB --- run_plan.cpp:79
+[V]   Vulkan1: available weight/compute budget 11637.50 MiB --- run_plan.cpp:79
+[V]   load_dit: 4005.00 MiB params, compute Vulkan1, params Vulkan1 --- run_plan.cpp:85
+[V]   load_text_encoder: 8775.09 MiB params, compute Vulkan1, params Vulkan1 --- run_plan.cpp:85
+[V]   load_vae: 644.38 MiB params, compute Vulkan1, params Vulkan1 --- run_plan.cpp:85
+[V]   phase vae_to_dit_latents: load_vae --- run_plan.cpp:98
+[V]   phase vae_to_dit_latents: load_vae --- run_plan.cpp:98
+[V]   phase encode_prompt: load_text_encoder --- run_plan.cpp:98
+[V]   phase encode_prompt: load_text_encoder --- run_plan.cpp:98
+[V]   phase sample: load_dit --- run_plan.cpp:98
+[V]   phase vae_decode: load_vae --- run_plan.cpp:98
+[V] VAE encode tile size: 256x256 pixels (16x16 latent) --- vae.hpp:266
+[V] num tiles : 3, 3  --- tiling.cpp:191
+[V] processing 9 tiles --- tiling.cpp:192
+[V] wan_vae build cached graph cut plan done (taking 0 ms) --- ggml_graph_cut.cpp:1032
+[I] loading 98/238 tensors from ~/.local/share/muchai/models/shared/qwen-image-2.1/qwen_image_2.1_vae_bf16.safetensors --- model_loader.cpp:1212
+  |######                                            | 10/98 -  31.25MB/s[K  |##################################################| 98/98 - 739.37MB/s[K
+[I] loading tensors completed, taking 0.20s (read: 0.03s, memcpy: 0.00s, convert: 0.02s, copy_to_backend: 0.02s) --- model_loader.cpp:1476
+[V] model manager prepared params backend buffers (148.67 MB, 98 tensors, 1 blocks, VRAM) on Vulkan1 --- model_manager.cpp:756
+[V] wan_vae compute buffer size: 123.41 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] wan_vae compute buffer size: 1.01 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+  |=====>                                            | 1/9 -   1.41s/it[K  |===========>                                      | 2/9 -  22.22it/s[K  |================>                                 | 3/9 -  20.83it/s[K  |======================>                           | 4/9 -  20.00it/s[K  |===========================>                      | 5/9 -  20.00it/s[K  |=================================>                | 6/9 -  21.28it/s[K  |======================================>           | 7/9 -  20.83it/s[K  |============================================>     | 8/9 -  22.22it/s[K  |==================================================| 9/9 -  21.28it/s[K
+[V] free compute buffer: 123.41 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 1.01 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] vae_encode completed in 1.79 s --- executor.cpp:249
+[V] VAE encode tile size: 256x256 pixels (16x16 latent) --- vae.hpp:266
+[V] num tiles : 3, 3  --- tiling.cpp:191
+[V] processing 9 tiles --- tiling.cpp:192
+[V] wan_vae compute buffer size: 123.41 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] wan_vae compute buffer size: 1.01 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+  |=====>                                            | 1/9 -  20.83it/s[K  |===========>                                      | 2/9 -  20.83it/s[K  |================>                                 | 3/9 -  21.28it/s[K  |======================>                           | 4/9 -  21.28it/s[K  |===========================>                      | 5/9 -  20.83it/s[K  |=================================>                | 6/9 -  21.28it/s[K  |======================================>           | 7/9 -  21.28it/s[K  |============================================>     | 8/9 -  20.83it/s[K  |==================================================| 9/9 -  21.74it/s[K
+[V] free compute buffer: 123.41 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 1.01 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] vae_encode completed in 430.87 ms --- executor.cpp:249
+[V] split prompt "<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n" to 14 tokens ["<|im_start|>", "system", "Ċ", "Com", "preh", "end", "Ġand", "Ġanalyze", "Ġthe", "Ġprovided", "Ġprompt", ".", "<|im_end|>", "Ċ", ] --- bpe_tokenizer.cpp:245
+[V] qwen3vl build cached graph cut plan done (taking 2 ms) --- ggml_graph_cut.cpp:1032
+[I] loading 352/352 tensors from ~/.local/share/muchai/models/shared/qwen-image-2.1/mmproj-Qwen3VL-8B-Instruct-F16.gguf --- model_loader.cpp:1212
+  |#                                                 |   7/352 -   0.00MB/s[K  |############################                      | 195/352 -   1.91GB/s[K  |##################################################| 352/352 -   2.03GB/s[K
+[I] loading tensors completed, taking 0.53s (read: 0.31s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.11s) --- model_loader.cpp:1476
+[V] model manager prepared params backend buffers (1105.32 MB, 352 tensors, 2 blocks, VRAM) on Vulkan1 --- model_manager.cpp:756
+[V] qwen3vl compute buffer size: 64.22 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] qwen3vl compute buffer size: 3.60 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+[V] split prompt "<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n<|im_start|>user\n<image1><|vision_start|>" to 22 tokens ["<|im_start|>", "system", "Ċ", "Com", "preh", "end", "Ġand", "Ġanalyze", "Ġthe", "Ġprovided", "Ġprompt", ".", "<|im_end|>", "Ċ", "<|im_start|>", "user", "Ċ", "<", "image", "1", ">", "<|vision_start|>", ] --- bpe_tokenizer.cpp:245
+[V] split prompt "<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n<|im_start|>user\n<image1><|vision_start|><|image_pad|><|vision_end|> <image2><|vision_start|>" to 29 tokens ["<|im_start|>", "system", "Ċ", "Com", "preh", "end", "Ġand", "Ġanalyze", "Ġthe", "Ġprovided", "Ġprompt", ".", "<|im_end|>", "Ċ", "<|im_start|>", "user", "Ċ", "<", "image", "1", ">", "<|vision_start|>", "<|image_pad|>", "<|vision_end|>", "Ġ<", "image", "2", ">", "<|vision_start|>", ] --- bpe_tokenizer.cpp:245
+[V] parse '<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n<|im_start|>user\n<image1><|vision_start|><|image_pad|><|vision_end|> <image2><|vision_start|><|image_pad|><|vision_end|>add the pear from Picture 2 next to the apple in Picture 1<|im_end|>\n<|im_start|>assistant\n' to [['<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n<|im_start|>user\n<image1><|vision_start|><|image_pad|><|vision_end|> <image2><|vision_start|><|image_pad|><|vision_end|>', 1], ['add the pear from Picture 2 next to the apple in Picture 1', 1], ['<|im_end|>\n<|im_start|>assistant\n', 1], ] --- llm_conditioner.cpp:344
+[V] split prompt "<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n<|im_start|>user\n<image1><|vision_start|><|image_pad|><|vision_end|> <image2><|vision_start|><|image_pad|><|vision_end|>" to 31 tokens ["<|im_start|>", "system", "Ċ", "Com", "preh", "end", "Ġand", "Ġanalyze", "Ġthe", "Ġprovided", "Ġprompt", ".", "<|im_end|>", "Ċ", "<|im_start|>", "user", "Ċ", "<", "image", "1", ">", "<|vision_start|>", "<|image_pad|>", "<|vision_end|>", "Ġ<", "image", "2", ">", "<|vision_start|>", "<|image_pad|>", "<|vision_end|>", ] --- bpe_tokenizer.cpp:245
+[V] split prompt "add the pear from Picture 2 next to the apple in Picture 1" to 15 tokens ["add", "Ġthe", "Ġpear", "Ġfrom", "ĠPicture", "Ġ", "2", "Ġnext", "Ġto", "Ġthe", "Ġapple", "Ġin", "ĠPicture", "Ġ", "1", ] --- bpe_tokenizer.cpp:245
+[V] split prompt "<|im_end|>\n<|im_start|>assistant\n" to 5 tokens ["<|im_end|>", "Ċ", "<|im_start|>", "assistant", "Ċ", ] --- bpe_tokenizer.cpp:245
+[V] qwen3vl build cached graph cut plan done (taking 1 ms) --- ggml_graph_cut.cpp:1032
+[V] free compute buffer: 64.22 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 3.60 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] loading 397/399 tensors from ~/.local/share/muchai/models/shared/qwen-image-2.1/Qwen3VL-8B-Instruct-Q8_0.gguf --- model_loader.cpp:1212
+  |#                                                 |   6/397 -   0.00MB/s[K  |#####                                             |  37/397 - 638.06MB/s[K  |#########                                         |  66/397 -   1.97GB/s[K  |############                                      |  92/397 -   1.98GB/s[K  |################                                  | 122/397 -   2.02GB/s[K  |###################                               | 146/397 -   2.05GB/s[K  |######################                            | 170/397 -   2.11GB/s[K  |#########################                         | 196/397 -   2.04GB/s[K  |#############################                     | 223/397 -   2.12GB/s[K  |################################                  | 251/397 -   2.11GB/s[K  |###################################               | 273/397 -   2.14GB/s[K  |#######################################           | 302/397 -   2.19GB/s[K  |##########################################        | 328/397 -   2.18GB/s[K  |#############################################     | 356/397 -   2.22GB/s[K  |################################################  | 374/397 -   2.20GB/s[K  |################################################  | 378/397 -   2.26GB/s[K  |##################################################| 397/397 -   2.34GB/s[K
+[I] loading tensors completed, taking 3.20s (read: 2.49s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.56s) --- model_loader.cpp:1476
+[V] model manager prepared params backend buffers (7669.75 MB, 397 tensors, 8 blocks, VRAM) on Vulkan1 --- model_manager.cpp:756
+[V] qwen3vl compute buffer size: 120.21 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] qwen3vl compute buffer size: 33.23 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+[V] conditioning cache stored (1/4) --- conditioning_cache.h:131
+[V] free compute buffer: 120.21 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 33.23 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] encode_prompt completed in 5.55 s --- executor.cpp:249
+[V] split prompt "<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n" to 14 tokens ["<|im_start|>", "system", "Ċ", "Com", "preh", "end", "Ġand", "Ġanalyze", "Ġthe", "Ġprovided", "Ġprompt", ".", "<|im_end|>", "Ċ", ] --- bpe_tokenizer.cpp:245
+[V] qwen3vl compute buffer size: 64.22 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] qwen3vl compute buffer size: 3.60 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+[V] split prompt "<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n<|im_start|>user\n<image1><|vision_start|>" to 22 tokens ["<|im_start|>", "system", "Ċ", "Com", "preh", "end", "Ġand", "Ġanalyze", "Ġthe", "Ġprovided", "Ġprompt", ".", "<|im_end|>", "Ċ", "<|im_start|>", "user", "Ċ", "<", "image", "1", ">", "<|vision_start|>", ] --- bpe_tokenizer.cpp:245
+[V] split prompt "<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n<|im_start|>user\n<image1><|vision_start|><|image_pad|><|vision_end|> <image2><|vision_start|>" to 29 tokens ["<|im_start|>", "system", "Ċ", "Com", "preh", "end", "Ġand", "Ġanalyze", "Ġthe", "Ġprovided", "Ġprompt", ".", "<|im_end|>", "Ċ", "<|im_start|>", "user", "Ċ", "<", "image", "1", ">", "<|vision_start|>", "<|image_pad|>", "<|vision_end|>", "Ġ<", "image", "2", ">", "<|vision_start|>", ] --- bpe_tokenizer.cpp:245
+[V] parse '<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n<|im_start|>user\n<image1><|vision_start|><|image_pad|><|vision_end|> <image2><|vision_start|><|image_pad|><|vision_end|> <|im_end|>\n<|im_start|>assistant\n' to [['<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n<|im_start|>user\n<image1><|vision_start|><|image_pad|><|vision_end|> <image2><|vision_start|><|image_pad|><|vision_end|>', 1], [' ', 1], ['<|im_end|>\n<|im_start|>assistant\n', 1], ] --- llm_conditioner.cpp:344
+[V] split prompt "<|im_start|>system\nComprehend and analyze the provided prompt.<|im_end|>\n<|im_start|>user\n<image1><|vision_start|><|image_pad|><|vision_end|> <image2><|vision_start|><|image_pad|><|vision_end|>" to 31 tokens ["<|im_start|>", "system", "Ċ", "Com", "preh", "end", "Ġand", "Ġanalyze", "Ġthe", "Ġprovided", "Ġprompt", ".", "<|im_end|>", "Ċ", "<|im_start|>", "user", "Ċ", "<", "image", "1", ">", "<|vision_start|>", "<|image_pad|>", "<|vision_end|>", "Ġ<", "image", "2", ">", "<|vision_start|>", "<|image_pad|>", "<|vision_end|>", ] --- bpe_tokenizer.cpp:245
+[V] split prompt " " to 1 tokens ["Ġ", ] --- bpe_tokenizer.cpp:245
+[V] split prompt "<|im_end|>\n<|im_start|>assistant\n" to 5 tokens ["<|im_end|>", "Ċ", "<|im_start|>", "assistant", "Ċ", ] --- bpe_tokenizer.cpp:245
+[V] qwen3vl build cached graph cut plan done (taking 1 ms) --- ggml_graph_cut.cpp:1032
+[V] free compute buffer: 64.22 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 3.60 MB(RAM) on CPU --- compute_workspace.cpp:380
+[V] qwen3vl compute buffer size: 118.40 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] qwen3vl compute buffer size: 33.17 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+[V] conditioning cache stored (2/4) --- conditioning_cache.h:131
+[V] free compute buffer: 118.40 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 33.17 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] encode_prompt completed in 787.51 ms --- executor.cpp:249
+[I] running in FLOW mode --- denoising_parameterization.cpp:67
+[I] get_sigmas with Flux scheduler --- denoiser.hpp:1199
+[V] Flux scheduler: image_seq_len=1024, steps=8, mu=0.539, shift_terminal=0.020 --- denoiser.hpp:776
+[I] sampling started: method=euler, steps=8 --- sampling.cpp:59
+[V] qwen_image_2_1 build cached graph cut plan done (taking 4 ms) --- ggml_graph_cut.cpp:1032
+[I] loading 265/265 tensors from ~/.local/share/muchai/models/qwen-image-2.1-q4km/qwen-image-2.1-Q4_K_M.gguf --- model_loader.cpp:1212
+  |##                                                |   8/265 -   0.00MB/s[K  |##########                                        |  51/265 -   1.53GB/s[K  |#################                                 |  90/265 -   2.35GB/s[K  |########################                          | 126/265 -   2.47GB/s[K  |###############################                   | 161/265 -   2.45GB/s[K  |#######################################           | 202/265 -   2.56GB/s[K  |##############################################    | 241/265 -   2.62GB/s[K  |##################################################| 265/265 -   2.67GB/s[K
+[I] loading tensors completed, taking 1.47s (read: 1.19s, memcpy: 0.00s, convert: 0.00s, copy_to_backend: 0.18s) --- model_loader.cpp:1476
+[V] model manager prepared params backend buffers (4005.00 MB, 265 tensors, 4 blocks, VRAM) on Vulkan1 --- model_manager.cpp:756
+[V] qwen_image_2_1 compute buffer size: 1874.60 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] qwen_image_2_1 compute buffer size: 12.54 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+[V] qwen_image_2_1 build cached graph cut plan done (taking 3 ms) --- ggml_graph_cut.cpp:1032
+  |======>                                           | 1/8 -   9.20s/it - ETA 01:04[K[V] qwen_image_2_1 build cached graph cut plan done (taking 2 ms) --- ggml_graph_cut.cpp:1032
+[V] qwen_image_2_1 build cached graph cut plan done (taking 2 ms) --- ggml_graph_cut.cpp:1032
+  |============>                                     | 2/8 -   2.03s/it - ETA 00:33[K  |==================>                               | 3/8 -   2.01s/it - ETA 00:22[K  |=========================>                        | 4/8 -   2.01s/it - ETA 00:15[K  |===============================>                  | 5/8 -   2.01s/it - ETA 00:10[K  |=====================================>            | 6/8 -   2.01s/it - ETA 00:06[K  |===========================================>      | 7/8 -   2.01s/it - ETA 00:03[K  |==================================================| 8/8 -   2.01s/it[K
+[V] free compute buffer: 1874.60 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 12.54 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] sample completed in 23.34 s --- executor.cpp:249
+[V] VAE decode tile size: 256x256 pixels (16x16 latent) --- vae.hpp:331
+[V] num tiles : 3, 3  --- tiling.cpp:191
+[V] processing 9 tiles --- tiling.cpp:192
+[V] wan_vae build cached graph cut plan done (taking 0 ms) --- ggml_graph_cut.cpp:1032
+[I] loading 128/238 tensors from ~/.local/share/muchai/models/shared/qwen-image-2.1/qwen_image_2.1_vae_bf16.safetensors --- model_loader.cpp:1212
+  |##                                                |   3/128 -   0.00MB/s[K  |######################                            |  54/128 - 626.92MB/s[K  |##################################################| 128/128 -   1.18GB/s[K
+[I] loading tensors completed, taking 0.40s (read: 0.14s, memcpy: 0.00s, convert: 0.10s, copy_to_backend: 0.05s) --- model_loader.cpp:1476
+[V] model manager prepared params backend buffers (482.81 MB, 128 tensors, 1 blocks, VRAM) on Vulkan1 --- model_manager.cpp:756
+[V] wan_vae compute buffer size: 289.13 MB(VRAM) on Vulkan1 (peak across 1 segment) --- execution_engine.cpp:814
+[V] wan_vae compute buffer size: 0.07 MB(RAM) on CPU (peak across 1 segment) --- execution_engine.cpp:814
+  |=====>                                            | 1/9 -   2.59s/it - ETA 00:20[K  |===========>                                      | 2/9 -   6.67it/s - ETA 00:09[K  |================>                                 | 3/9 -   6.90it/s - ETA 00:05[K  |======================>                           | 4/9 -   6.94it/s - ETA 00:03[K  |===========================>                      | 5/9 -   6.90it/s - ETA 00:02[K  |=================================>                | 6/9 -   6.90it/s - ETA 00:01[K  |======================================>           | 7/9 -   6.90it/s - ETA 00:00[K  |============================================>     | 8/9 -   6.94it/s - ETA 00:00[K  |==================================================| 9/9 -   6.90it/s[K
+[V] free compute buffer: 289.13 MB(VRAM) on Vulkan1 --- compute_workspace.cpp:380
+[V] free compute buffer: 0.07 MB(RAM) on CPU --- compute_workspace.cpp:380
+[I] vae_decode completed in 3.76 s --- executor.cpp:249
+[I] save result image 0 to '/tmp/mr/multiref.png' (success) --- main.cpp:480
+[I] 1/1 images saved --- main.cpp:556

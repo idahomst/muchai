@@ -124,6 +124,16 @@ time:
 > "A house under a stormy sky" is a description of a whole picture, so that is
 > what you get — a brand-new house that is not yours.
 
+**Using more than one picture.** You can attach up to 3. They are numbered
+**Picture 1**, **Picture 2** and **Picture 3**, and you use those names in the
+instruction:
+
+> "Add the car from Picture 2 to Picture 1."
+
+Picture 1 is the one being changed, and the result has its size; the others
+only supply parts. To make a different picture number 1, click it and use
+**◀ Earlier**. Each extra picture makes the edit slower.
+
 Editing is slower than making a picture from nothing, and with a large model a
 single edit can take several minutes. Start with a small change and see what you get before
 committing to a long one.

@@ -413,9 +413,11 @@ fn resolve_ref_images(
     if ref_images.is_empty() {
         return Ok(false);
     }
-    for p in ref_images {
+    for (i, p) in ref_images.iter().enumerate() {
         if !std::path::Path::new(p).exists() {
-            return Err(format!("The reference image is no longer at {p}. Choose it again."));
+            // Numbered as on the composer's thumbnails, so the user knows which
+            // picture to replace.
+            return Err(format!("Picture {} is no longer at {p}. Choose it again.", i + 1));
         }
     }
     Ok(true)
@@ -3617,6 +3619,19 @@ mod tests {
             resolve_ref_images(Some("qwen-image-edit"), None, &plain_model(), &refs).unwrap_err();
         assert!(err.contains("/gone/cat.png"), "the message names the file: {err}");
         assert!(err.contains("Choose it again"), "{err}");
+    }
+
+    #[test]
+    fn a_moved_second_picture_is_named_by_its_number() {
+        // With several pictures attached, the number is what the user sees on
+        // the thumbnail; the path alone leaves them guessing which one.
+        let (dir, mut refs) = a_present_reference("refsecond");
+        refs.push("/gone/car.png".to_string());
+        let err =
+            resolve_ref_images(Some("qwen-image-edit"), None, &plain_model(), &refs).unwrap_err();
+        assert!(err.contains("Picture 2"), "{err}");
+        assert!(err.contains("/gone/car.png"), "{err}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

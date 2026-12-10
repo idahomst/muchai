@@ -230,6 +230,26 @@ driver's exit teardown (`libGLX_nvidia.so.0`). Both crashes were the first
 run of a model on this engine (the second while a `-j8` engine build loaded
 the CPU); 0 of 10 reruns crashed.
 
+### Desktop, RTX 3060 (2026-12-10, engine master-1204-682da3a): two-picture edit
+
+Qwen-Image 2.1 Q4_K_M with `--llm_vision` (mmproj F16) and two `--ref-image`
+(Picture 1 = apple on a table, Picture 2 = pear on white, both 512x512 from
+Flux.3 klein, 4 steps, CFG 1, seed 42). Prompt "add the pear from Picture 2 next
+to the apple in Picture 1", 512x512, 8 steps, CFG 4, Euler, seed 42,
+`--backend vulkan1` (`test-reports/desktop-rtx3060-1204-multiref*.log`, command
+on the first line).
+
+| Run | vae_encode | encode_prompt | sample | decode | Wall | Exit |
+| --- | --- | --- | --- | --- | --- | --- |
+| Flux.3 klein, apple | | | | | 11.3 s | 0 |
+| Flux.3 klein, pear | | | | | 6.0 s | 0 |
+| Qwen 2.1 edit, 2 pictures | 1.79 s + 0.43 s | 5.55 s + 0.79 s | 23.34 s | 3.76 s | 36.8 s | 0 |
+
+The engine tags the pictures `<image1>`, `<image2>` in the prompt (log line
+`parse '<|im_start|>system...`). Result: Picture 1's table and background are
+kept and a pear is added beside the apple, so "Picture 2" was followed; the
+model drew two pears and enlarged the apple (8 steps, Q4).
+
 ## Checklist for a new machine or release
 
 Use models that suit the machine; the release-specific items come from
