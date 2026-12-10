@@ -93,7 +93,9 @@
   </div>
   <textarea id="prompt" rows="3" bind:this={ta} bind:value={$request.prompt}
     placeholder={editing
-      ? 'make the cat blue · remove the person on the left · change the sign to say "OPEN"'
+      ? ($request.ref_images.length >= 2
+        ? "add the car from Picture 2 to Picture 1"
+        : 'make the cat blue · remove the person on the left · change the sign to say "OPEN"')
       : "a lovely cat, oil painting"}></textarea>
 </div>
 {#if showNeg}

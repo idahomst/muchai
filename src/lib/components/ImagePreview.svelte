@@ -5,6 +5,7 @@
            pendingRun, viewingLive, refSuggestedSize, settings, toggleParamsExpanded } from "../stores";
   import { deleteImage, listHistory, imageSrc, openFolder, pickRefImage } from "../api";
   import ParamsPanel from "./ParamsPanel.svelte";
+  import { withBase } from "../pictures";
 
   let { onNeedEditModel }: { onNeedEditModel: () => void } = $props();
 
@@ -126,7 +127,8 @@
       }
       request.update((r) => ({
         ...r,
-        ref_images: [info.path],
+        // It becomes Picture 1; any other pictures stay (Picture 1 is the base).
+        ref_images: withBase(r.ref_images, info.path),
         width: info.suggested_width,
         height: info.suggested_height,
       }));

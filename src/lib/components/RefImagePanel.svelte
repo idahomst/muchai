@@ -5,11 +5,17 @@
   import { pickRefImage, pickRefImageDialog, imageSrc } from "../api";
   import type { RefImageInfo } from "../types";
   import { HELP } from "../helpText";
+  import {
+    MAX_PICTURES, addPictures, removePicture, movePicture, replacePicture, baseChanged,
+  } from "../pictures";
   import ChipPopover from "./ChipPopover.svelte";
 
-  // The picture slot at the left of the composer: "Picture 1" once a picture
-  // is attached, a "+" slot before that. Drop handling is window-wide (the
-  // webview event below), so the composer only reports drag state upward.
+  // The picture row at the left of the composer: "Picture 1", "Picture 2", …
+  // and a "+" slot while there is room. Picture 1 is the base being edited and
+  // decides the output size; the engine numbers the pictures in this order, so
+  // the caption is exactly what the user writes in the instruction. Drop
+  // handling is window-wide (the webview event below), so the composer only
+  // reports drag state upward.
   let { ondragstate }: { ondragstate?: (over: boolean) => void } = $props();
 
   let refs = $state<string[]>([]);
@@ -18,69 +24,125 @@
   let canEdit = $state(false);
   isEditingModel.subscribe((v) => (canEdit = v));
 
-  // Dimensions of the current reference, filled by the last successful pick.
-  // Null after a reload (the request persists paths, not sizes) — the panel
-  // still shows the file, just without the size line, rather than re-reading
-  // every image at startup.
-  let info = $state<RefImageInfo | null>(null);
+  // What each attached file looked like when inspected: dimensions for the
+  // menu, and the suggested size for when it becomes Picture 1.
+  let infos = $state<Record<string, RefImageInfo>>({});
   let error = $state<string | null>(null);
-  // Picture menu (Replace / Remove) anchored to the thumbnail.
-  let menuOpen = $state(false);
-  let picAnchor = $state<HTMLElement>();
+  // Which picture's menu is open, and the thumbnails it anchors to.
+  let menuIndex = $state<number | null>(null);
+  let anchors = $state<Record<number, HTMLElement>>({});
   let dragOver = $state(false);
   let busy = $state(false);
 
-  const current = $derived(refs[0] ?? null);
-  const filename = $derived(current ? (current.split(/[/\\]/).pop() ?? current) : "");
+  const basename = (p: string) => p.split(/[/\\]/).pop() ?? p;
 
-  // Drop the remembered dimensions when the path changes underneath us — a
-  // replayed history item sets ref_images directly, and showing the previous
-  // image's size next to a different filename is worse than showing none.
+  // A restored request (or a replayed history item) brings paths this session
+  // never inspected. Inspecting them opens the asset scope for the thumbnails
+  // and fills in the dimensions. Failures stay quiet here; a missing file is
+  // reported, by name, when the run is attempted.
   $effect(() => {
-    const path = current;
-    if (info && info.path !== path) info = null;
+    for (const p of refs) {
+      if (infos[p]) continue;
+      pickRefImage(p).then((got) => { infos[got.path] = got; infos[p] = got; }).catch(() => {});
+    }
   });
 
-  async function accept(path: string) {
+  // A model that cannot edit hides the row; a menu left open would pop back
+  // later, out of context.
+  $effect(() => { if (!canEdit) menuIndex = null; });
+
+  /** Validate new files (and open their asset scope). Returns the accepted
+   *  paths in order; a failure is reported and that file skipped. */
+  async function inspect(paths: string[]): Promise<string[]> {
+    const ok: string[] = [];
+    for (const p of paths) {
+      try {
+        const got = await pickRefImage(p);
+        infos[got.path] = got;
+        ok.push(got.path);
+      } catch (e) {
+        error = String(e);
+      }
+    }
+    return ok;
+  }
+
+  /** Every change to the list goes through here. When Picture 1 becomes a
+   *  different file, the size follows it — applied, not merely offered: a
+   *  mismatched aspect ratio is the most common way an edit comes back
+   *  stretched, and the size chip's 🖼 marker makes the change visible. */
+  async function setPictures(next: string[]) {
+    const prev = get(request).ref_images;
+    request.update((r) => ({ ...r, ref_images: next }));
+    if (next.length === 0) { refSuggestedSize.set(null); return; }
+    if (!baseChanged(prev, next)) return;
+    try {
+      const got = infos[next[0]] ?? (await pickRefImage(next[0]));
+      infos[next[0]] = got;
+      if (get(request).ref_images[0] !== next[0]) return; // changed again meanwhile
+      request.update((r) => ({ ...r, width: got.suggested_width, height: got.suggested_height }));
+      refSuggestedSize.set({ path: next[0], width: got.suggested_width, height: got.suggested_height });
+    } catch (e) {
+      error = String(e);
+    }
+  }
+
+  async function add(paths: string[]) {
     busy = true;
     error = null;
     try {
-      const got = await pickRefImage(path);
-      info = got;
-      // The suggested size is applied, not merely offered: a mismatched aspect
-      // ratio is the single most common way an edit comes back stretched, and
-      // the size chip's 🖼 marker and note make the change visible.
-      request.update((r) => ({
-        ...r,
-        ref_images: [got.path],
-        width: got.suggested_width,
-        height: got.suggested_height,
-      }));
-      refSuggestedSize.set({ path: got.path, width: got.suggested_width, height: got.suggested_height });
-    } catch (e) {
-      error = String(e);
+      const ok = await inspect(paths);
+      const { list, refused } = addPictures(get(request).ref_images, ok);
+      if (refused > 0) error = `Up to ${MAX_PICTURES} pictures.`;
+      await setPictures(list);
     } finally {
       busy = false;
     }
   }
 
-  async function choose() {
-    const dir = current ? current.replace(/[/\\][^/\\]*$/, "") : undefined;
-    const picked = await pickRefImageDialog(dir);
-    if (picked) await accept(picked);
+  function startDir(): string | undefined {
+    const last = refs[refs.length - 1];
+    return last ? last.replace(/[/\\][^/\\]*$/, "") : undefined;
   }
 
-  function clear() {
-    request.update((r) => ({ ...r, ref_images: [] }));
-    refSuggestedSize.set(null);
-    info = null;
+  async function choose() {
+    const picked = await pickRefImageDialog(startDir());
+    if (picked) await add([picked]);
+  }
+
+  async function replace(index: number) {
+    menuIndex = null;
+    const picked = await pickRefImageDialog(startDir());
+    if (!picked) return;
+    busy = true;
     error = null;
-    menuOpen = false;
+    try {
+      const [path] = await inspect([picked]);
+      if (!path) return;
+      const list = get(request).ref_images;
+      const next = replacePicture(list, index, path);
+      if (next === list) { error = "That picture is already attached."; return; }
+      await setPictures(next);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function remove(index: number) {
+    menuIndex = null;
+    error = null;
+    void setPictures(removePicture(get(request).ref_images, index));
+  }
+
+  function move(index: number, delta: -1 | 1) {
+    menuIndex = null;
+    void setPictures(movePicture(get(request).ref_images, index, delta));
   }
 
   // Tauri delivers native file drops as a webview event, not as a DOM drop —
   // the DOM event carries no usable path. The hover/cancel phases only drive
-  // the highlight. Registered once and torn down with the component.
+  // the highlight. Several dropped files are added in order. Registered once
+  // and torn down with the component.
   $effect(() => {
     let un: (() => void) | null = null;
     let disposed = false;
@@ -91,8 +153,7 @@
         else if (e.payload.type === "leave") dragOver = false;
         else if (e.payload.type === "drop") {
           dragOver = false;
-          const first = e.payload.paths[0];
-          if (first) void accept(first);
+          if (e.payload.paths.length > 0) void add(e.payload.paths);
         }
       })
       .then((f) => {
@@ -111,20 +172,29 @@
 
 {#if canEdit}
   <div class="pics">
-    {#if current}
-      <button class="slot pic" type="button" bind:this={picAnchor}
-        aria-haspopup="dialog" aria-expanded={menuOpen}
-        title="Picture 1 — {filename}" onclick={() => (menuOpen = !menuOpen)}>
-        <img class="thumb" src={imageSrc(current)} alt="Reference 1" />
-        <span class="cap">Picture 1</span>
-      </button>
-    {:else}
-      <button class="slot add" class:over={dragOver} type="button" onclick={choose} disabled={busy}
-        title="Add a picture to edit (or drop one on the window)" aria-label="Add a picture to edit">
-        <span class="plus" aria-hidden="true">＋</span>
-        <span class="cap">Picture</span>
-      </button>
-    {/if}
+    <div class="slots">
+      {#each refs as p, i (p)}
+        <button class="slot pic" type="button" bind:this={anchors[i]}
+          aria-haspopup="dialog" aria-expanded={menuIndex === i}
+          title="Picture {i + 1} — {basename(p)}" onclick={() => (menuIndex = menuIndex === i ? null : i)}>
+          <!-- Only once inspected: that call opens the asset scope, and an <img>
+               requested before it stays broken (restored pictures outside the
+               gallery folder). -->
+          {#if infos[p]}<img class="thumb" src={imageSrc(p)} alt="Reference {i + 1}" />{/if}
+          <span class="cap">Picture {i + 1}</span>
+        </button>
+      {/each}
+      {#if refs.length < MAX_PICTURES}
+        <button class="slot add" class:over={dragOver} type="button" onclick={choose} disabled={busy}
+          title={refs.length === 0
+            ? "Add a picture to edit (or drop one on the window)"
+            : `Add another picture — refer to it as Picture ${refs.length + 1}`}
+          aria-label={refs.length === 0 ? "Add a picture to edit" : "Add another picture"}>
+          <span class="plus" aria-hidden="true">＋</span>
+          <span class="cap">{refs.length === 0 ? "Picture" : `Picture ${refs.length + 1}`}</span>
+        </button>
+      {/if}
+    </div>
     {#if error}
       <div class="err" role="alert">
         <span>{error}</span>
@@ -133,21 +203,33 @@
     {/if}
   </div>
 
-  {#if menuOpen && current && picAnchor}
-    <ChipPopover anchor={picAnchor} label="Picture 1" onclose={() => (menuOpen = false)}>
-      <div class="pname" title={current}>{filename}</div>
-      {#if info}<div class="dims">{info.width}×{info.height}</div>{/if}
+  {#if menuIndex !== null && refs[menuIndex] && anchors[menuIndex]}
+    {@const i = menuIndex}
+    {@const p = refs[i]}
+    <ChipPopover anchor={anchors[i]} label="Picture {i + 1}" onclose={() => (menuIndex = null)}>
+      <div class="pname" title={p}>Picture {i + 1} · {basename(p)}</div>
+      {#if infos[p]}<div class="dims">{infos[p].width}×{infos[p].height}</div>{/if}
+      {#if i === 0}
+        <div class="dims">The picture being edited — the output size follows it.</div>
+      {/if}
       <div class="acts">
-        <button class="act" type="button" onclick={() => { menuOpen = false; void choose(); }} disabled={busy}>Replace…</button>
-        <button class="act danger" type="button" onclick={clear}>Remove</button>
+        <button class="act" type="button" onclick={() => void replace(i)} disabled={busy}>Replace…</button>
+        <button class="act danger" type="button" onclick={() => remove(i)}>Remove</button>
       </div>
+      {#if refs.length > 1}
+        <div class="acts">
+          <button class="act" type="button" onclick={() => move(i, -1)} disabled={i === 0}>◀ Earlier</button>
+          <button class="act" type="button" onclick={() => move(i, 1)} disabled={i === refs.length - 1}>Later ▶</button>
+        </div>
+      {/if}
       <p class="help">{HELP.refImage}</p>
     </ChipPopover>
   {/if}
 {/if}
 
 <style>
-  .pics { flex:0 0 auto; display:flex; flex-direction:column; gap:6px; max-width:170px; }
+  .pics { flex:0 0 auto; display:flex; flex-direction:column; gap:6px; max-width:236px; }
+  .slots { display:flex; flex-wrap:wrap; gap:8px; }
   .slot { width:72px; height:72px; position:relative; padding:0; cursor:pointer; overflow:hidden;
     border-radius:var(--radius-sm); font:inherit; color:var(--text-muted); background:var(--card); }
   .slot.add { border:1px dashed var(--border-strong); display:flex; flex-direction:column;
