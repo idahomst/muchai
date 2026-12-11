@@ -44,10 +44,15 @@ Record: exit code, the `auto-fit` lines, the `ggml_vulkan` device line, time
 for sampling, and whether the image looks right. For a crash, add the top of
 `coredumpctl gdb <pid> -A "-batch -ex bt"`.
 
-## Current release: 1.8.0
+## Current release: 1.8.1
 
 What this release changes, and so what the checklist's "release-specific"
 items mean right now:
+
+- 1.8.1: the Add-a-model catalog marks installed models and never fetches
+  one twice (adding one again used to download over it, and a cancel then
+  deleted its folder); switching the agent endpoint off frees its port at
+  once.
 
 - Engine `master-1204-682da3a`, built from source by `scripts/build-engine.sh`
   (upstream's own Linux builds now need glibc 2.43). This engine no longer
