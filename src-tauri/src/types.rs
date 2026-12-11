@@ -487,7 +487,7 @@ pub struct AppConfig {
     pub last_request: GenerationRequest,
 }
 
-pub const DEFAULT_MCP_PORT: u16 = 47860;
+pub const DEFAULT_MCP_PORT: u16 = 27860;
 
 fn default_mcp_port() -> u16 {
     DEFAULT_MCP_PORT

@@ -281,10 +281,19 @@ mod tests {
         )
         .unwrap();
         let cfg = load_config_from(&path);
-        assert_eq!((cfg.mcp_enabled, cfg.mcp_port, cfg.mcp_token.as_str()), (false, 47860, ""));
+        assert_eq!((cfg.mcp_enabled, cfg.mcp_port, cfg.mcp_token.as_str()), (false, 27860, ""));
         let d = default_config();
-        assert_eq!((d.mcp_enabled, d.mcp_port, d.mcp_token.as_str()), (false, 47860, ""));
+        assert_eq!((d.mcp_enabled, d.mcp_port, d.mcp_token.as_str()), (false, 27860, ""));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn default_mcp_port_is_outside_the_temporary_port_range() {
+        // Linux hands out 32768–60999 (macOS and Windows 49152–65535) as the
+        // local port of outgoing connections; a listener there can find its
+        // port taken by the app's own connection at the moment it starts.
+        let p = crate::types::DEFAULT_MCP_PORT;
+        assert!((1024..32768).contains(&p), "{p}");
     }
 
     #[test]
