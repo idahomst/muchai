@@ -119,6 +119,9 @@ pub struct RatedCatalogEntry {
     pub entry: CatalogEntry,
     pub suitability: Suitability,
     pub basis: RatingBasis,
+    /// Already in the library with every file present. Set by the
+    /// `catalog_entries` command, which knows the models folder.
+    pub installed: bool,
 }
 
 /// Rate a memory total (MB) against an entry's thresholds.
@@ -159,7 +162,7 @@ pub fn rated_catalog_entries(
         .into_iter()
         .map(|entry| {
             let (suitability, basis) = rate_entry(&entry, vram_total_mb, ram_total_mb);
-            RatedCatalogEntry { entry, suitability, basis }
+            RatedCatalogEntry { entry, suitability, basis, installed: false }
         })
         .collect()
 }

@@ -3,7 +3,7 @@
   import { catalogEntries, addUrlModel, addLocalModel, pickModelFile, openExternal,
            diskSpace, checkCatalogSpace, listReclaimable, trashDir, deleteModelEntry, openFolder,
            planUrlAdd } from "../api";
-  import { settings, runDownload, downloadBusy, downloadProgress, downloadError, refreshLibrary, engineInstalling,
+  import { settings, library, runDownload, downloadBusy, downloadProgress, downloadError, refreshLibrary, engineInstalling,
            catalogHighlightId, catalogQueue, activeCatalogId, runCatalogDownload, toggleQueuedCatalog } from "../stores";
   import { formatBytes, catalogTotalBytes } from "../modelFormat";
   import DownloadProgressBar from "./DownloadProgressBar.svelte";
@@ -17,7 +17,11 @@
   let catalogError = $state<string | null>(null);
 
   let catalog = $state<RatedCatalogEntry[]>([]);
+  // Re-read whenever the library changes, so a model shows as installed the
+  // moment its download finishes (queued ones included) or goes back to Add
+  // once it is deleted.
   $effect(() => {
+    void $library;
     catalogEntries(vramTotalMb, ramTotalMb).then((c) => (catalog = c)).catch((e) => (catalogError = String(e)));
   });
 
@@ -289,6 +293,8 @@
                   <span class="vfit {f.cls}">{f.text}</span>
                   {#if $activeCatalogId === e.id && $downloadBusy}
                     <button class="btn btn-ghost btn-sm" disabled>Adding…</button>
+                  {:else if e.installed}
+                    <span class="installed" title="Already in your library. Pick it from the model menu.">✓ Installed</span>
                   {:else if $catalogQueue.includes(e.id)}
                     <button class="btn btn-ghost btn-sm" title="Starts when the current download finishes. Click to remove it from the queue." onclick={() => runCatalog(e.id)}>Queued ✕</button>
                   {:else}
@@ -379,6 +385,7 @@
   .src:hover { text-decoration: underline; }
   .catadd { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
   .vfit { font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .installed { font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; padding: 0 6px; }
   .vfit.ok { color: var(--success); } .vfit.warn { color: var(--warn); }
   .vfit.bad { color: var(--danger); } .vfit.muted { color: var(--text-muted); }
   .pick { display: flex; gap: 8px; }

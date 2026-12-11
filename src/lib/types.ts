@@ -114,7 +114,7 @@ export type CatalogEntry = {
   min_vram_mb: number;
   recommended_vram_mb: number;
 };
-export type RatedCatalogEntry = CatalogEntry & { suitability: Suitability; basis: RatingBasis };
+export type RatedCatalogEntry = CatalogEntry & { suitability: Suitability; basis: RatingBasis; installed: boolean };
 
 /** True when the model is selectable/usable (path or diffusion set). */
 export function modelIsSet(m: ModelRef): boolean {

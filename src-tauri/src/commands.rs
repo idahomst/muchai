@@ -176,10 +176,17 @@ fn load_bundled_catalog(app: &AppHandle) -> Vec<catalog::CatalogEntry> {
 #[tauri::command]
 pub fn catalog_entries(
     app: AppHandle,
+    state: State<'_, AppState>,
     vram_total_mb: Option<u64>,
     ram_total_mb: Option<u64>,
 ) -> Vec<catalog::RatedCatalogEntry> {
-    catalog::rated_catalog_entries(load_bundled_catalog(&app), vram_total_mb, ram_total_mb)
+    let models_dir = state.config.lock().unwrap().models_dir.clone();
+    let installed = library::installed_catalog_ids(std::path::Path::new(&models_dir));
+    let mut rated = catalog::rated_catalog_entries(load_bundled_catalog(&app), vram_total_mb, ram_total_mb);
+    for r in &mut rated {
+        r.installed = installed.contains(&r.entry.id);
+    }
+    rated
 }
 
 /// One installed model's VRAM-fit rating for the selector popover. Estimate is
@@ -1167,6 +1174,22 @@ fn catalog_ids(app: &AppHandle) -> Vec<String> {
 /// folders are named after the model, so a user's own model can sit on a
 /// catalog id, and an install there would overwrite it — or, on a failed or
 /// cancelled download, delete it.
+/// Why a catalog model must not be added: it is already installed. Adding it
+/// again would download its files over the ones in use and rewrite its
+/// `model.json`, losing edits made to it.
+fn already_installed(installed: &std::collections::HashSet<String>, catalog_id: &str) -> Option<String> {
+    installed.contains(catalog_id).then(|| "This model is already installed.".to_string())
+}
+
+/// Clean up after a catalog install that failed or was cancelled. Only a
+/// folder this install created goes: one that was already there holds a model
+/// (or the part of one) the user had before, and deleting it would lose it.
+fn discard_failed_install(model_dir: &std::path::Path, existed_before: bool) {
+    if !existed_before {
+        let _ = std::fs::remove_dir_all(model_dir);
+    }
+}
+
 fn catalog_folder_conflict(model_dir: &std::path::Path, catalog_id: &str) -> Option<String> {
     let empty = std::fs::read_dir(model_dir).map(|mut d| d.next().is_none()).unwrap_or(true);
     if empty {
@@ -1207,11 +1230,15 @@ pub async fn add_catalog_model(
     if safe_child_dir(&models_dir, &entry.id).is_none() {
         return Err("invalid model id".into());
     }
+    if let Some(why) = already_installed(&library::installed_catalog_ids(&models_dir), &entry.id) {
+        return Err(why);
+    }
     let plan = catalog::plan_entry_downloads(&entry, &models_dir);
     let model_dir = plan.model_dir.clone();
     if let Some(why) = catalog_folder_conflict(&model_dir, &entry.id) {
         return Err(why);
     }
+    let existed_before = std::fs::read_dir(&model_dir).map(|mut d| d.next().is_some()).unwrap_or(false);
     let file_count = plan.files.len() as u32;
 
     let cancel = state.download_cancel.clone();
@@ -1223,7 +1250,10 @@ pub async fn add_catalog_model(
 
     let dl = tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
         for (i, file) in files.iter().enumerate() {
-            if file.shared && file.dest.exists() {
+            // A file already in place is complete (downloads land under a
+            // .part name and are renamed at the end): an interrupted install
+            // fetches only what it is missing.
+            if file.dest.exists() {
                 continue;
             }
             let token = token_for_url(&file.url, &hf_token, &civitai_token);
@@ -1262,7 +1292,7 @@ pub async fn add_catalog_model(
     .map_err(|e| e.to_string())?;
 
     if let Err(e) = dl {
-        let _ = std::fs::remove_dir_all(&model_dir);
+        discard_failed_install(&model_dir, existed_before);
         return Err(e);
     }
 
@@ -3249,6 +3279,34 @@ mod tests {
     fn cancel_with_nothing_running_says_so() {
         let state = test_state();
         assert_eq!(cancel_run(&state, RunOrigin::Agent).unwrap_err(), "Nothing is running.");
+    }
+
+    #[test]
+    fn a_failed_catalog_install_keeps_a_folder_that_was_already_there() {
+        let root = std::env::temp_dir().join(format!("muchai-failinst-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let old = root.join("installed");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("model.gguf"), b"x").unwrap();
+        discard_failed_install(&old, true);
+        assert!(old.join("model.gguf").exists(), "an installed model must survive a failed re-add");
+        let fresh = root.join("fresh");
+        std::fs::create_dir_all(&fresh).unwrap();
+        std::fs::write(fresh.join("half.gguf"), b"x").unwrap();
+        discard_failed_install(&fresh, false);
+        assert!(!fresh.exists(), "a folder this install created is cleaned up");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_installed_catalog_model_is_not_added_again() {
+        let mut installed = std::collections::HashSet::new();
+        installed.insert("flux3-klein-q4".to_string());
+        assert_eq!(
+            already_installed(&installed, "flux3-klein-q4").as_deref(),
+            Some("This model is already installed.")
+        );
+        assert_eq!(already_installed(&installed, "flux3-klein-q8"), None);
     }
 
     #[test]

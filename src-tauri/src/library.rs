@@ -52,6 +52,24 @@ pub fn scan_library(models_dir: &Path) -> Vec<LibraryEntry> {
     out
 }
 
+/// Catalog ids of the models in `models_dir` that came from the catalog and
+/// have every component file on disk. The Add-a-model dialog marks these as
+/// installed; `add_catalog_model` refuses to fetch them again.
+pub fn installed_catalog_ids(models_dir: &Path) -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    let Ok(entries) = std::fs::read_dir(models_dir) else { return out };
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        let Ok(m) = manifest::load_from(&dir) else { continue };
+        if let manifest::ManifestSource::Catalog { catalog_id, .. } = &m.source {
+            if missing_components(&m.to_components(&dir)).is_empty() {
+                out.insert(catalog_id.clone());
+            }
+        }
+    }
+    out
+}
+
 /// Build one library entry from an already-loaded manifest + its folder.
 /// The single-manifest half of `scan_library`, reused by the add/edit commands.
 pub fn entry_from_manifest(model_dir: &Path, m: &ModelManifest) -> LibraryEntry {
@@ -144,6 +162,30 @@ mod tests {
             edits_images: None,
         };
         manifest::save_to(&dir, &m).unwrap();
+    }
+
+    fn set_catalog_source(models_dir: &Path, id: &str, catalog_id: &str) {
+        let dir = models_dir.join(id);
+        let mut m = manifest::load_from(&dir).unwrap();
+        m.source = ManifestSource::Catalog { catalog_id: catalog_id.into(), url: "https://e".into() };
+        manifest::save_to(&dir, &m).unwrap();
+    }
+
+    #[test]
+    fn installed_catalog_ids_lists_complete_catalog_installs_only() {
+        let root = std::env::temp_dir().join(format!("muchai-lib-cat-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        write_manifest(&root, "flux3-klein-q4", "f.gguf", true);
+        set_catalog_source(&root, "flux3-klein-q4", "flux3-klein-q4");
+        write_manifest(&root, "z-image-turbo-q4k", "z.gguf", false); // file missing
+        set_catalog_source(&root, "z-image-turbo-q4k", "z-image-turbo-q4k");
+        write_manifest(&root, "my-model", "m.gguf", true); // added by URL
+        let ids = installed_catalog_ids(&root);
+        assert!(ids.contains("flux3-klein-q4"), "{ids:?}");
+        assert!(!ids.contains("z-image-turbo-q4k"), "an incomplete install is not installed: {ids:?}");
+        assert!(!ids.contains("my-model"), "{ids:?}");
+        assert_eq!(installed_catalog_ids(&root.join("nope")).len(), 0);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
