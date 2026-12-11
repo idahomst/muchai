@@ -251,6 +251,24 @@ The engine tags the pictures `<image1>`, `<image2>` in the prompt (log line
 kept and a pear is added beside the apple, so "Picture 2" was followed; the
 model drew two pears and enlarged the apple (8 steps, Q4).
 
+### Desktop, RTX 3060 (2026-12-11, engine master-1204-682da3a): agent endpoint
+
+`npm run tauri dev` under Xvfb, endpoint on (Preferences → Agents), built-in
+engine, `--backend vulkan1` from Preferences
+(`test-reports/desktop-rtx3060-1204-mcp.log`).
+
+| Check | Result |
+| --- | --- |
+| No token / with `Origin` header | 401 / 403 |
+| `muchai_list_models`, `muchai_status`, `muchai_list_loras` | 5 models, RTX 3060, 12288 MB, engine 682da3a; z-image LoRAs only for z-image |
+| curl `muchai_generate`, Flux.3 klein, 256x256, 4 steps, seed 11 | isError false, 4.7 s, 5 progress events, copied to `copy_to`, sidecar `origin: agent`, `last_request` unchanged |
+| Claude Code 2.1.345, `claude mcp add` line from Preferences (project scope), then one `claude -p` | exit 0, 18 s, 6 turns; chose z-image-turbo-q8-0, 256x256 in 7.7 s, PNG in `./out` |
+| Switch off in Preferences during a 1024x1024 Flux.3 klein run | listener closed at once; run finished 45 s later, isError false, image saved |
+
+Default port 47860 failed twice with "Port 47860 is in use": it is inside
+Linux's 32768-60999 range for outgoing ports, and the app's own dev-server
+connections took it. The default is now 27860.
+
 ## Checklist for a new machine or release
 
 Use models that suit the machine; the release-specific items come from

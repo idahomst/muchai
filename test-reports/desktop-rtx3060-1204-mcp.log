@@ -1,0 +1,44 @@
+# Agent endpoint checks, desktop RTX 3060, 2026-12-11, engine master-1204-682da3a (built-in), --backend vulkan1
+
+## curl muchai_generate flux3-klein-q4 256x256 steps 4 seed 11 copy_to <scratch>/out (SSE; token redacted)
+    event: message
+    data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"message":"step 1/4","progress":1,"progressToken":"t","total":4}}
+    
+    event: message
+    data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"message":"step 2/4","progress":2,"progressToken":"t","total":4}}
+    
+    event: message
+    data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"message":"step 3/4","progress":3,"progressToken":"t","total":4}}
+    
+    event: message
+    data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"message":"step 4/4","progress":4,"progressToken":"t","total":4}}
+    
+    event: message
+    data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"message":"step 1/1","progress":1,"progressToken":"t","total":1}}
+    
+    event: message
+    data: {"id":7,"jsonrpc":"2.0","result":{"content":[{"text":"{\n  \"images\": [\n    {\n      \"copy\": \"<scratch>/out/1796980148-671986dc-049f-4a79-8652-71e0c4b1f994.png\",\n      \"height\": 256,\n      \"path\": \"~/.local/share/muchai/gallery/1796980148-671986dc-049f-4a79-8652-71e0c4b1f994.png\",\n      \"seed\": 11,\n      \"width\": 256\n    }\n
+    
+
+## claude -p (Claude Code 2.1.345) --mcp-config .mcp.json --strict-mcp-config --allowedTools mcp__muchai__*
+prompt: Use the muchai tools: list models, then make a 256x256 image of a red apple with the fastest model and copy it to ./out
+is_error: False | turns: 6 | duration_ms: 17612
+
+I made a 256×256 red apple in 7.7 s and saved it as `./out/1796980228-0b3c4e7a-4bca-4793-82d5-cc0a97c04fc6.png`. I opened it to check: it's a shiny red apple on a white background.
+
+**Installed models:**
+
+| Model id | Steps | Can edit pictures | Approx. memory |
+|---|---|---|---|
+| flux3-klein-q4 | 16 | yes | 10.9 GB |
+| krea2-turbo-q4km | 8 | no | 14.7 GB |
+| qwen-image-2.1-q4km | 20 | yes | 17.7 GB |
+| qwen-image-2.1-turbo-q4km | 8 | yes | 17.7 GB |
+| z-image-turbo-q8-0 | 8 | no | 12.5 GB |
+
+MuchAI doesn't report speed, so I picked the fastest model from its settings. I used **z-image-turbo-q8-0**: it ties for the fewest steps (8), and it needs the least memory of the three 8-step models. I didn't time the other models against it.
+
+## Switch off mid-run: flux3-klein-q4 1024x1024 seed 5
+listening right after switch-off: 0
+stream ended 45 s after switch-off, curl exit 0, progress events 65
+    data: {"id":21,"jsonrpc":"2.0","result":{"content":[{"text":"{\n  \"images\": [\n    {\n      \"height\": 1024,\n      \"path\": \"~/.local/share/muchai/gallery/1796980452-9e43d6ea-3389-4604-8325-7bc2f0d709dc.png\",\n      \"seed\": 5,\n      \"width\": 1024\n    }\n  ],\n  \"model\": \"flux3-klein-q4\",\n  \"notices\": [],\n  \"seconds\": 57.5\n}","type":"text"}],"isError":false,"st
