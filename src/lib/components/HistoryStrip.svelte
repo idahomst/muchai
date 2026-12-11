@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { history, currentImage, currentItem, pendingRun, livePreview, viewingLive } from "../stores";
+  import { history, currentImage, currentItem, pendingRun, livePreview, viewingLive, runOrigin } from "../stores";
   import { imageSrc } from "../api";
   import type { GalleryItem } from "../types";
 
@@ -49,13 +49,13 @@
   {#if $pendingRun}
     <button class="thumb pending" class:selected={$viewingLive}
             on:click={() => viewingLive.set(true)}
-            title="Generating: {$pendingRun.prompt}">
+            title="{$runOrigin === 'agent' ? 'Agent run' : 'Generating'}: {$pendingRun.prompt}">
       {#if $livePreview}
         <img src={$livePreview} alt="generation preview" />
       {:else}
         <span class="spinner" aria-hidden="true"></span>
       {/if}
-      <span class="idx">live</span>
+      <span class="idx">{$runOrigin === "agent" ? "Agent run" : "live"}</span>
     </button>
   {/if}
 

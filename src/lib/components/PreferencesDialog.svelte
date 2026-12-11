@@ -6,6 +6,7 @@
   import DevicePicker from "./DevicePicker.svelte";
   import EnginePanel from "./EnginePanel.svelte";
   import ThemeToggle from "./ThemeToggle.svelte";
+  import AgentsPanel from "./AgentsPanel.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -200,6 +201,9 @@
           onchange={(e) => saveUmaBudget(e.currentTarget.value, e.currentTarget)} />
         <p class="hint">{umaHint}</p>
       </div>
+
+      <p class="section-hdr">Agents (MCP)</p>
+      <AgentsPanel />
 
       <!-- The dot mirrors the one on the gear so a user who opened Preferences
            for an unrelated reason still finds the section. It disappears as

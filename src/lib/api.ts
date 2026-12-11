@@ -1,6 +1,6 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppConfig, GalleryItem, GenerationRequest, ProgressUpdate, SystemStats, DownloadProgress, GpuDevice, RecipeInfo, GenDefaults, LibraryEntry, RatedCatalogEntry, ManifestFlags, ModelComponents, LibraryFit, SpaceCheck, ReclaimableModel, LoraInfo, AddedLora, EngineSelection, EngineStatus, EngineUpdate, ChangeEntry, RefImageInfo, UrlAddPlan, McpStatus } from "./types";
+import type { AppConfig, GalleryItem, GenerationRequest, ProgressUpdate, SystemStats, DownloadProgress, GpuDevice, RecipeInfo, GenDefaults, LibraryEntry, RatedCatalogEntry, ManifestFlags, ModelComponents, LibraryFit, SpaceCheck, ReclaimableModel, LoraInfo, AddedLora, EngineSelection, EngineStatus, EngineUpdate, ChangeEntry, RefImageInfo, UrlAddPlan, McpStatus, RunOrigin } from "./types";
 
 export const getSettings = () => invoke<AppConfig>("get_settings");
 /** Enumerate Vulkan devices the engine can target (cached server-side). */
@@ -55,6 +55,15 @@ export const onLoraMissing = (cb: (name: string) => void): Promise<UnlistenFn> =
  *  happened in plain words rather than shown a failure. */
 export const onCrashedAfterSave = (cb: () => void): Promise<UnlistenFn> =>
   listen("generation:crashed_after_save", () => cb());
+
+/** A run started or ended, whoever started it. The app acts on an agent's
+ *  runs only: its own it tracks through `generate`. */
+export interface RunStarted { origin: RunOrigin; request: GenerationRequest }
+export interface RunFinished { origin: RunOrigin; ok: boolean; error: string | null }
+export const onRunStarted = (cb: (e: RunStarted) => void): Promise<UnlistenFn> =>
+  listen<RunStarted>("generation:started", (e) => cb(e.payload));
+export const onRunFinished = (cb: (e: RunFinished) => void): Promise<UnlistenFn> =>
+  listen<RunFinished>("generation:finished", (e) => cb(e.payload));
 
 export const onSystemStats = (cb: (s: SystemStats) => void): Promise<UnlistenFn> =>
   listen<SystemStats>("system:stats", (e) => cb(e.payload));

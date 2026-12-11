@@ -1,8 +1,8 @@
 <script lang="ts">
   import { get } from "svelte/store";
   import { onMount } from "svelte";
-  import { request, genStatus, history, currentImage, currentItem, settings, gpuDevices, livePreview, loras, engineInstalling, pendingRun, viewingLive } from "../stores";
-  import { generate, cancelGeneration, imageSrc, listHistory, onProgress, onPreview, onLoraMissing, onCrashedAfterSave, engineSelect, engineStatus } from "../api";
+  import { request, genStatus, history, currentImage, currentItem, settings, gpuDevices, livePreview, loras, engineInstalling, pendingRun, viewingLive, runOrigin } from "../stores";
+  import { generate, cancelGeneration, imageSrc, listHistory, onProgress, onPreview, onLoraMissing, onCrashedAfterSave, onRunStarted, onRunFinished, engineSelect, engineStatus } from "../api";
   import { modelIsSet } from "../types";
 
 
@@ -70,6 +70,7 @@
     if (!modelIsSet(req.model)) { genStatus.set({ kind: "error", message: "Select a model first." }); return; }
     if (!req.prompt.trim()) { genStatus.set({ kind: "error", message: "Enter a prompt." }); return; }
     genStatus.set({ kind: "running", progress: null });
+    runOrigin.set("user");
     errorDismissed = false;
     missingLoras = [];
     crashedAfterSave = false;
@@ -117,14 +118,37 @@
       // which is the result just set above, or whatever they had navigated to.
       pendingRun.set(null);
       viewingLive.set(false);
+      runOrigin.set(null);
     }
+  }
+
+  // A coding agent's run, started through the local endpoint. Shown like the
+  // user's own (pending tile, progress, Cancel) but it never moves the
+  // selection and never writes notes or errors into the composer: those are
+  // the agent's to report.
+  function agentStarted(req: import("../types").GenerationRequest) {
+    genStatus.set({ kind: "running", progress: null });
+    runOrigin.set("agent");
+    previewPath = null;
+    livePreview.set(null);
+    pendingRun.set(req);
+  }
+  async function agentFinished() {
+    previewPath = null;
+    livePreview.set(null);
+    pendingRun.set(null);
+    viewingLive.set(false);
+    runOrigin.set(null);
+    genStatus.set({ kind: "idle" });
+    try { history.set(await listHistory()); } catch { /* the strip refreshes on the next run */ }
   }
   $: pct = $genStatus.kind === "running" && $genStatus.progress
     ? Math.round(($genStatus.progress.current_step / $genStatus.progress.total_steps) * 100) : 0;
   // Text label beside the bar: "Step N/M" once the engine reports a step, or
   // "Starting…" for the pre-first-step window (progress is null until then).
   $: stepLabel = $genStatus.kind === "running"
-    ? ($genStatus.progress
+    ? ($runOrigin === "agent" ? "Agent run · " : "") +
+      ($genStatus.progress
         ? `Step ${$genStatus.progress.current_step}/${$genStatus.progress.total_steps}`
         : "Starting…")
     : "";
@@ -159,14 +183,17 @@
     });
     const unPreview = onPreview((path) => { previewPath = path; });
     const unLora = onLoraMissing((name) => {
+      if (get(runOrigin) === "agent") return;
       // The engine only knows the pool filename; show the label the user gave
       // it. Falls back to the stem if the row has since been removed.
       const label = get(loras).find((l) => l.name === name)?.display_name ?? name;
       if (!missingLoras.includes(label)) missingLoras = [...missingLoras, label];
     });
-    const unCrash = onCrashedAfterSave(() => { crashedAfterSave = true; });
+    const unCrash = onCrashedAfterSave(() => { if (get(runOrigin) !== "agent") crashedAfterSave = true; });
+    const unStarted = onRunStarted((e) => { if (e.origin === "agent") agentStarted(e.request); });
+    const unFinished = onRunFinished((e) => { if (e.origin === "agent") agentFinished(); });
     window.addEventListener("keydown", onKey);
-    return () => { un.then((f) => f()); unPreview.then((f) => f()); unLora.then((f) => f()); unCrash.then((f) => f()); window.removeEventListener("keydown", onKey); };
+    return () => { un.then((f) => f()); unPreview.then((f) => f()); unLora.then((f) => f()); unCrash.then((f) => f()); unStarted.then((f) => f()); unFinished.then((f) => f()); window.removeEventListener("keydown", onKey); };
   });
 </script>
 

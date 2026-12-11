@@ -257,6 +257,40 @@ updates are upstream releases, and a new build can change or break support for a
 specific model. If a model that worked yesterday produces noise or fails to load
 today, revert the engine before you suspect the model.
 
+## Using MuchAI from a coding agent
+
+A coding agent such as Claude Code or Opencode can make images with your models
+while it builds something: icons, backgrounds, product shots for the project it
+is working on. Turn it on in **Preferences → Agents (MCP)** with **Let coding
+agents use MuchAI**.
+
+MuchAI then answers on `http://127.0.0.1:27860/mcp`, on this computer only. Every
+request must carry the token shown there. Copy the setup line for your agent from
+the same section:
+
+- **Claude Code:** run the `claude mcp add …` line once in a terminal.
+- **Opencode:** add the shown block to `opencode.json`.
+
+**What the agent can do:** see your models (with their recommended settings and
+whether they can edit pictures), see your LoRAs, make or edit images with any of
+them, and copy the results into a folder of its project. It can stop its own run.
+
+**What it cannot do:** change your settings, download or delete anything, stop an
+image you started, or switch the engine. Agent runs always use the engine MuchAI
+shipped with, on the device chosen in Preferences, so an engine you are trying
+out never affects them.
+
+**What you see:** an agent's run shows in the composer and in history as
+**Agent run**, with its progress. You can cancel it like your own. Its images
+land in your gallery; your prompt, settings and the image you are looking at are
+left alone. Only one image is made at a time, so while you generate, the agent
+is told MuchAI is busy, and the other way round.
+
+MuchAI must be open for the agent to reach it. **New token** makes the old one
+stop working at once; paste the new one into the agent's setup. If the port is
+already taken, choose another; to reach MuchAI from another computer, forward
+the port over SSH rather than opening it to the network.
+
 ## Where things live, and what is in your files
 
 Model and gallery folders are set in Preferences → Folders. Models can live

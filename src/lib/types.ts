@@ -200,7 +200,7 @@ export interface McpStatus {
   token: string;
   // Whether the listener is running right now.
   listening: boolean;
-  // Why it is not, e.g. "Port 47860 is in use — choose another".
+  // Why it is not, e.g. "Port 27860 is in use — choose another".
   error: string | null;
 }
 

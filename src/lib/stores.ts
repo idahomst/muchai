@@ -1,5 +1,5 @@
 import { writable, derived, get } from "svelte/store";
-import type { GenerationRequest, GalleryItem, SystemStats, AppConfig, ProgressUpdate, GpuDevice, LibraryEntry, DownloadProgress, LoraInfo } from "./types";
+import type { GenerationRequest, GalleryItem, SystemStats, AppConfig, ProgressUpdate, GpuDevice, LibraryEntry, DownloadProgress, LoraInfo, RunOrigin } from "./types";
 import { defaultRequest } from "./types";
 import { listLibrary, listLoras, addCatalogModel, setSettings } from "./api";
 
@@ -206,6 +206,11 @@ export type GenStatus =
   | { kind: "error"; message: string };
 
 export const genStatus = writable<GenStatus>({ kind: "idle" });
+
+/** Who started the run in flight: the user here, or a coding agent through the
+ *  local endpoint. null when nothing is running. An agent's run shows its
+ *  progress and Cancel like the user's own, labelled "Agent run". */
+export const runOrigin = writable<RunOrigin | null>(null);
 
 /** Show or hide the image-details overlay (persisted as `params_expanded`).
  *  Optimistic; rolls back and rethrows if the config cannot be written. */
