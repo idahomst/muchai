@@ -313,6 +313,19 @@ pub struct GalleryItem {
     /// Total images in the batch. 0 on legacy sidecars; normalize with `.max(1)`.
     #[serde(default)]
     pub batch_size: u32,
+    /// Who started the run: the user in the app, or a coding agent through the
+    /// local endpoint. Absent on older sidecars, which were all the user's.
+    #[serde(default)]
+    pub origin: RunOrigin,
+}
+
+/// Who started a generation run.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunOrigin {
+    #[default]
+    User,
+    Agent,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -447,12 +460,47 @@ pub struct AppConfig {
     /// back on every launch until they install.
     #[serde(default)]
     pub engine_seen_tag: Option<String>,
+    /// Agent endpoint (local MCP server). Backend-owned like `engine`: only the
+    /// `mcp_*` commands change these three, so a Preferences save never undoes
+    /// them. Off by default.
+    #[serde(default)]
+    pub mcp_enabled: bool,
+    #[serde(default = "default_mcp_port")]
+    pub mcp_port: u16,
+    /// 64 hex characters, made the first time the endpoint is enabled.
+    #[serde(default)]
+    pub mcp_token: String,
     pub last_request: GenerationRequest,
+}
+
+pub const DEFAULT_MCP_PORT: u16 = 47860;
+
+fn default_mcp_port() -> u16 {
+    DEFAULT_MCP_PORT
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gallery_item_without_origin_loads_as_user() {
+        let item = GalleryItem {
+            id: "a".into(),
+            image_path: "/g/a.png".into(),
+            request: GenerationRequest::default(),
+            created_at_unix: 1,
+            batch_id: "b".into(),
+            batch_index: 0,
+            batch_size: 1,
+            origin: RunOrigin::Agent,
+        };
+        let mut v = serde_json::to_value(&item).unwrap();
+        assert_eq!(v["origin"], "agent");
+        v.as_object_mut().unwrap().remove("origin");
+        let back: GalleryItem = serde_json::from_value(v).unwrap();
+        assert_eq!(back.origin, RunOrigin::User);
+    }
 
     #[test]
     fn generation_request_round_trips_through_json() {

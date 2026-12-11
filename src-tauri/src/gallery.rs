@@ -56,6 +56,7 @@ mod tests {
 
     fn item(id: &str, ts: u64) -> GalleryItem {
         GalleryItem {
+            origin: Default::default(),
             id: id.into(),
             image_path: format!("/g/{id}.png"),
             request: GenerationRequest::default(),

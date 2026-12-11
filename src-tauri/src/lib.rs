@@ -17,6 +17,7 @@ mod hf;
 mod imagedim;
 mod library;
 mod lora_detect;
+pub mod mcp;
 mod loras;
 mod manifest;
 mod model_names;
@@ -145,6 +146,7 @@ pub fn run() {
             gpu_devices: Arc::new(Mutex::new(None)),
             engine_version: Arc::new(Mutex::new(None)),
             generating: Arc::new(AtomicBool::new(false)),
+            run_origin: Arc::new(Mutex::new(None)),
         })
         .setup(move |app| {
             // Allow the configured gallery dir for the asset protocol so saved

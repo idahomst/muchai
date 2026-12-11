@@ -55,6 +55,9 @@ pub fn default_config() -> AppConfig {
         engine: EngineSelection::Builtin,
         engine_update_check: true,
         engine_last_check: None,
+        mcp_enabled: false,
+        mcp_port: crate::types::DEFAULT_MCP_PORT,
+        mcp_token: String::new(),
         engine_seen_tag: None,
         last_request: GenerationRequest::default(),
     }
@@ -263,6 +266,37 @@ mod tests {
         let cfg = load_config_from(&path);
         assert!(cfg.history_visible, "missing history_visible must default to shown");
         assert!(default_config().history_visible, "a fresh install shows history");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mcp_settings_default_for_old_configs() {
+        let dir = std::env::temp_dir().join(format!("fridai-cfg-mcp-{}", std::process::id()));
+        let path = dir.join("config.json");
+        std::fs::create_dir_all(&dir).unwrap();
+        // A pre-feature config file: no mcp_* keys.
+        std::fs::write(
+            &path,
+            r#"{"sd_binary_path":null,"default_model_path":null,"gallery_dir":"/tmp/g","last_request":{"model":{"type":"single_file","path":""},"prompt":"","negative_prompt":"","steps":20,"cfg_scale":7.0,"sampler":"euler_a","width":512,"height":512,"seed":-1,"batch_count":1}}"#,
+        )
+        .unwrap();
+        let cfg = load_config_from(&path);
+        assert_eq!((cfg.mcp_enabled, cfg.mcp_port, cfg.mcp_token.as_str()), (false, 47860, ""));
+        let d = default_config();
+        assert_eq!((d.mcp_enabled, d.mcp_port, d.mcp_token.as_str()), (false, 47860, ""));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mcp_settings_round_trip() {
+        let dir = std::env::temp_dir().join(format!("fridai-cfg-mcp2-{}", std::process::id()));
+        let path = dir.join("config.json");
+        let mut cfg = default_config();
+        cfg.mcp_enabled = true;
+        cfg.mcp_port = 50123;
+        cfg.mcp_token = "ab".repeat(32);
+        save_config_to(&path, &cfg).unwrap();
+        assert_eq!(load_config_from(&path), cfg);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

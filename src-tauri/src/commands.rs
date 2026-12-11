@@ -1,6 +1,7 @@
 use crate::engine::{self, ChildSlot, GenError};
 use crate::types::{
     AppConfig, DownloadProgress, EngineSelection, GalleryItem, GenerationRequest, GpuDevice,
+    RunOrigin,
 };
 use crate::recipes::{self, ComponentRole};
 use crate::types::ModelRef;
@@ -37,6 +38,8 @@ pub struct AppState {
     pub engine_version: Arc<Mutex<Option<Option<String>>>>,
     /// Set for the whole of a `generate` call — see [`RunGuard`].
     pub generating: Arc<AtomicBool>,
+    /// Who holds `generating` while a run is in flight; `None` otherwise.
+    pub run_origin: Arc<Mutex<Option<RunOrigin>>>,
 }
 
 /// Holds the single-flight claim on generation, releasing it on drop.
@@ -52,20 +55,62 @@ pub struct AppState {
 /// Drop-based release rather than an explicit clear: `generate` has many `?`
 /// early returns, and a leaked flag would refuse every later run for the rest
 /// of the session.
-struct RunGuard(Arc<AtomicBool>);
+struct RunGuard(Arc<AtomicBool>, Option<Arc<Mutex<Option<RunOrigin>>>>);
 
 impl RunGuard {
     /// `Some` when this call claimed the slot, `None` when a run is already active.
     fn claim(flag: &Arc<AtomicBool>) -> Option<Self> {
         flag.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
             .ok()
-            .map(|_| Self(flag.clone()))
+            .map(|_| Self(flag.clone(), None))
+    }
+
+    /// Claim for a generation run and record who started it, so the app can
+    /// show an agent's run and refuse an agent's cancel of the user's run.
+    /// On refusal the message names whoever holds the slot.
+    fn claim_run(
+        flag: &Arc<AtomicBool>,
+        origin_slot: &Arc<Mutex<Option<RunOrigin>>>,
+        origin: RunOrigin,
+    ) -> Result<Self, String> {
+        match Self::claim(flag) {
+            Some(mut guard) => {
+                *origin_slot.lock().unwrap() = Some(origin);
+                guard.1 = Some(origin_slot.clone());
+                Ok(guard)
+            }
+            None => Err(busy_message(*origin_slot.lock().unwrap(), origin)),
+        }
     }
 }
 
 impl Drop for RunGuard {
     fn drop(&mut self) {
+        // Clear the origin first: a reader that sees the flag free must not
+        // still see the old holder.
+        if let Some(slot) = &self.1 {
+            // A poisoned lock still holds the value; clear it regardless.
+            *slot.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        }
         self.0.store(false, Ordering::Release);
+    }
+}
+
+/// The refusal a second run gets, naming who is already generating.
+fn busy_message(holder: Option<RunOrigin>, requester: RunOrigin) -> String {
+    match (holder, requester) {
+        (Some(RunOrigin::Agent), RunOrigin::User) => {
+            "An agent is creating an image. Wait for it to finish, or press Cancel.".into()
+        }
+        (Some(RunOrigin::Agent), RunOrigin::Agent) => {
+            "MuchAI is busy: another agent request is creating an image. Try again when it finishes.".into()
+        }
+        (Some(RunOrigin::User), RunOrigin::Agent) | (None, RunOrigin::Agent) => {
+            "MuchAI is busy: an image the user started in the app is being created. Try again when it finishes.".into()
+        }
+        (_, RunOrigin::User) => {
+            "A generation is already running. Wait for it to finish, or press Cancel.".into()
+        }
     }
 }
 
@@ -280,6 +325,9 @@ fn merged_settings(current: &AppConfig, incoming: AppConfig) -> AppConfig {
         last_request: current.last_request.clone(),
         engine: current.engine.clone(),
         engine_last_check: current.engine_last_check,
+        mcp_enabled: current.mcp_enabled,
+        mcp_port: current.mcp_port,
+        mcp_token: current.mcp_token.clone(),
         ..incoming
     }
 }
@@ -431,9 +479,7 @@ pub async fn generate(
 ) -> Result<Vec<GalleryItem>, String> {
     // Claimed first, before any work: everything below assumes it is the only
     // run in flight. Released when `_run` drops on any exit path.
-    let _run = RunGuard::claim(&state.generating).ok_or_else(|| {
-        "A generation is already running. Wait for it to finish, or press Cancel.".to_string()
-    })?;
+    let _run = RunGuard::claim_run(&state.generating, &state.run_origin, RunOrigin::User)?;
     let cfg = state.config.lock().unwrap().clone();
     // Single source of truth: for a managed model, re-read its components from
     // model.json here — the last stop before the engine — so a stale snapshot
@@ -612,6 +658,7 @@ pub async fn generate(
                     batch_id: id.clone(),
                     batch_index: i as u32,
                     batch_size: produced_len as u32,
+                    origin: RunOrigin::User,
                 };
                 gallery::write_sidecar(&path, &item).map_err(|e| e.to_string())?;
                 items.push(item);
@@ -2427,6 +2474,7 @@ mod tests {
             gpu_devices: Arc::new(Mutex::new(None)),
             engine_version: Arc::new(Mutex::new(None)),
             generating: Arc::new(AtomicBool::new(false)),
+            run_origin: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -2886,6 +2934,42 @@ mod tests {
             &Downloaded { tag: "master-797-5ef4a75".into() },
             &Downloaded { tag: "master-797-5ef4a75".into() }
         ));
+    }
+
+    #[test]
+    fn busy_message_names_the_holder() {
+        let m = busy_message(Some(RunOrigin::Agent), RunOrigin::User);
+        assert!(m.contains("An agent is creating an image"), "{m}");
+        assert!(m.contains("Cancel"), "{m}");
+        let m = busy_message(Some(RunOrigin::User), RunOrigin::Agent);
+        assert!(m.contains("the user started in the app"), "{m}");
+    }
+
+    #[test]
+    fn claim_records_and_clears_origin() {
+        let flag = Arc::new(AtomicBool::new(false));
+        let slot = Arc::new(Mutex::new(None));
+        let held = RunGuard::claim_run(&flag, &slot, RunOrigin::Agent).expect("free slot");
+        assert_eq!(*slot.lock().unwrap(), Some(RunOrigin::Agent));
+        let err = RunGuard::claim_run(&flag, &slot, RunOrigin::User).err().expect("busy");
+        assert!(err.contains("An agent"), "{err}");
+        drop(held);
+        assert_eq!(*slot.lock().unwrap(), None);
+        assert!(RunGuard::claim_run(&flag, &slot, RunOrigin::User).is_ok());
+    }
+
+    #[test]
+    fn merged_settings_keeps_backend_owned_mcp_fields() {
+        let mut current = crate::config::default_config();
+        current.mcp_enabled = false;
+        current.mcp_port = 47860;
+        current.mcp_token = "current".into();
+        let mut incoming = crate::config::default_config();
+        incoming.mcp_enabled = true;
+        incoming.mcp_port = 1;
+        incoming.mcp_token = "x".into();
+        let merged = merged_settings(&current, incoming);
+        assert_eq!((merged.mcp_enabled, merged.mcp_port, merged.mcp_token.as_str()), (false, 47860, "current"));
     }
 
     #[test]

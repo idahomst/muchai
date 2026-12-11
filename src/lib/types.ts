@@ -187,7 +187,11 @@ export interface GalleryItem {
   id: string; image_path: string;
   request: GenerationRequest; created_at_unix: number;
   batch_id: string; batch_index: number; batch_size: number;
+  // Who started the run. Mirrors Rust RunOrigin; "user" on older sidecars.
+  origin: RunOrigin;
 }
+
+export type RunOrigin = "user" | "agent";
 
 // Wire values MUST match the Rust `DeviceKind` enum's serde snake_case form
 // (src-tauri/src/types.rs).
@@ -290,6 +294,11 @@ export interface AppConfig {
   // re-badge on every launch. null = nothing seen yet. Unlike the two fields
   // above this one IS taken from the payload — dismissing the badge is a UI act.
   engine_seen_tag: string | null;
+  // Agent endpoint (local MCP server). Backend-owned: `set_settings` keeps the
+  // current values; only the mcp_* commands change them.
+  mcp_enabled: boolean;
+  mcp_port: number;
+  mcp_token: string;
   // Manual override for the unified-memory (shared VRAM) budget, in MB. Mirrors
   // Rust AppConfig.uma_budget_mb (#[serde(default)] → null for old configs).
   // null = auto (70% of RAM, floor/ceiling applied server-side).
