@@ -136,6 +136,7 @@ pub fn run() {
         }
     }
 
+    let initial_token = initial.mcp_token.clone();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -147,8 +148,17 @@ pub fn run() {
             engine_version: Arc::new(Mutex::new(None)),
             generating: Arc::new(AtomicBool::new(false)),
             run_origin: Arc::new(Mutex::new(None)),
+            last_stats: Arc::new(Mutex::new(None)),
+            mcp: Mutex::new(None),
+            mcp_error: Mutex::new(None),
+            mcp_token: Arc::new(Mutex::new(initial_token)),
         })
         .setup(move |app| {
+            // The agent endpoint, if the user switched it on. A port that is
+            // taken is reported in Preferences; the app starts regardless.
+            if app.state::<AppState>().config.lock().unwrap().mcp_enabled {
+                commands::mcp_start(app.handle());
+            }
             // Allow the configured gallery dir for the asset protocol so saved
             // images load even when it's not the default location.
             let _ = app.asset_protocol_scope().allow_directory(&gallery_dir, true);
@@ -191,6 +201,7 @@ pub fn run() {
                         (sysmon::resolve_target(selection, &devices), uma_override_mb)
                     };
                     let stats = sysmon::gather(&mut sys, &providers, &target, uma_override_mb);
+                    *handle.state::<AppState>().last_stats.lock().unwrap() = Some(stats.clone());
                     let _ = handle.emit("system:stats", stats);
                     std::thread::sleep(std::time::Duration::from_millis(1000));
                 }
@@ -239,6 +250,10 @@ pub fn run() {
             commands::list_history,
             commands::generate,
             commands::cancel_generation,
+            commands::mcp_status,
+            commands::mcp_set_enabled,
+            commands::mcp_set_port,
+            commands::mcp_new_token,
             commands::pick_model_file,
             commands::pick_ref_image,
             commands::pick_ref_image_dialog,

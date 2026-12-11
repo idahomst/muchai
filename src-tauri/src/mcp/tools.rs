@@ -359,7 +359,7 @@ pub fn call_tool(
                                 "width": it.request.width,
                                 "height": it.request.height,
                             });
-                            if let Some(c) = out.copies.get(i) {
+                            if let Some(Some(c)) = out.copies.get(i) {
                                 v["copy"] = json!(c);
                             }
                             v

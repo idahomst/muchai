@@ -61,8 +61,9 @@ pub struct PictureInfo {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GenOutcome {
     pub items: Vec<GalleryItem>,
-    /// Where each image was copied (`copy_to`), in the order of `items`.
-    pub copies: Vec<String>,
+    /// Where each image was copied (`copy_to`), in the order of `items`;
+    /// `None` when there was no `copy_to` or that copy failed (see notices).
+    pub copies: Vec<Option<String>>,
     pub notices: Vec<String>,
     pub seconds: f64,
 }
@@ -226,7 +227,7 @@ pub mod mock {
                 origin: RunOrigin::Agent,
             };
             let copies = copy_to
-                .map(|d| vec![d.join("1-x.png").to_string_lossy().into_owned()])
+                .map(|d| vec![Some(d.join("1-x.png").to_string_lossy().into_owned())])
                 .unwrap_or_default();
             Ok(GenOutcome { items: vec![item], copies, notices: vec![], seconds: 1.5 })
         }

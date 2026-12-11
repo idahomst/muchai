@@ -193,6 +193,17 @@ export interface GalleryItem {
 
 export type RunOrigin = "user" | "agent";
 
+// Mirrors Rust commands::McpStatus.
+export interface McpStatus {
+  enabled: boolean;
+  port: number;
+  token: string;
+  // Whether the listener is running right now.
+  listening: boolean;
+  // Why it is not, e.g. "Port 47860 is in use — choose another".
+  error: string | null;
+}
+
 // Wire values MUST match the Rust `DeviceKind` enum's serde snake_case form
 // (src-tauri/src/types.rs).
 export type DeviceKind = "discrete" | "integrated" | "cpu" | "other";

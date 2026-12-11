@@ -43,6 +43,20 @@ pub enum Sampler {
 }
 
 impl Sampler {
+    /// Every sampler, in the order the composer lists them.
+    pub const ALL: [Sampler; 10] = [
+        Sampler::Euler,
+        Sampler::EulerA,
+        Sampler::Heun,
+        Sampler::Dpm2,
+        Sampler::DpmPp2sA,
+        Sampler::DpmPp2m,
+        Sampler::DpmPp2mV2,
+        Sampler::Ipndm,
+        Sampler::IpndmV,
+        Sampler::Lcm,
+    ];
+
     /// Exact token stable-diffusion.cpp expects after its sampling-method flag.
     pub fn cli_name(self) -> &'static str {
         match self {

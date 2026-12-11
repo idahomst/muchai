@@ -40,6 +40,15 @@ pub struct AppState {
     pub generating: Arc<AtomicBool>,
     /// Who holds `generating` while a run is in flight; `None` otherwise.
     pub run_origin: Arc<Mutex<Option<RunOrigin>>>,
+    /// The latest system-stats tick, for the agent endpoint's status tool.
+    pub last_stats: Arc<Mutex<Option<crate::types::SystemStats>>>,
+    /// The agent endpoint's listener while it runs, and why it is not running
+    /// when switching it on failed.
+    pub mcp: Mutex<Option<crate::mcp::server::McpServer>>,
+    pub mcp_error: Mutex<Option<String>>,
+    /// The token every request is checked against; shared with the listener
+    /// so a new token applies to the very next request.
+    pub mcp_token: Arc<Mutex<String>>,
 }
 
 /// Holds the single-flight claim on generation, releasing it on drop.
@@ -192,13 +201,54 @@ pub fn rate_library(state: State<AppState>, vram_total_mb: Option<u64>) -> Vec<L
         PathBuf::from(&cfg.models_dir)
     };
     library::scan_library(&models_dir)
-        .into_iter()
-        .map(|e| {
-            let bytes = models::sum_memory_bytes(&e.model.component_paths());
-            let (estimate_mb, verdict) = fit::estimate_and_verdict(bytes, vram_total_mb);
-            LibraryFit { id: e.id, estimate_mb, verdict }
-        })
+        .iter()
+        .map(|e| rate_entry(e, vram_total_mb))
         .collect()
+}
+
+/// One library entry's VRAM rating; shared with the agent endpoint.
+pub(crate) fn rate_entry(e: &library::LibraryEntry, vram_total_mb: Option<u64>) -> LibraryFit {
+    let bytes = models::sum_memory_bytes(&e.model.component_paths());
+    let (estimate_mb, verdict) = fit::estimate_and_verdict(bytes, vram_total_mb);
+    LibraryFit { id: e.id.clone(), estimate_mb, verdict }
+}
+
+/// The settings a library entry should start from: its own override, else its
+/// family's defaults. The same answer `recommended_settings` gives the composer.
+pub(crate) fn entry_recommended(e: &library::LibraryEntry) -> Option<types::GenDefaults> {
+    if e.recommended_settings.is_some() {
+        return e.recommended_settings;
+    }
+    recommended_for_family(&e.family, &basename(&model_file(&e.model)))
+}
+
+/// The diffusion model file of a model reference.
+pub(crate) fn model_file(m: &ModelRef) -> String {
+    match m {
+        ModelRef::SingleFile { path } => path.clone(),
+        ModelRef::MultiFile(c) => c.diffusion_model.clone(),
+    }
+}
+
+/// Can this model take pictures to edit? The rule `resolve_ref_images` applies.
+pub(crate) fn entry_edits_images(e: &library::LibraryEntry) -> bool {
+    let has_vision_tower = match &e.model {
+        ModelRef::MultiFile(c) => c.llm_vision.as_deref().is_some_and(|s| !s.trim().is_empty()),
+        ModelRef::SingleFile { .. } => false,
+    };
+    recipes::edits_images(e.edits_images, Some(&e.family), has_vision_tower)
+}
+
+/// The built-in engine and its version: the engine agent runs use.
+pub(crate) fn builtin_engine_version(app: &AppHandle, state: &AppState) -> Option<String> {
+    let cfg = state.config.lock().unwrap().clone();
+    let builtin = AppConfig { engine: EngineSelection::Builtin, ..cfg.clone() };
+    let binary = resolve_binary(app, &builtin);
+    if cfg.engine == EngineSelection::Builtin {
+        cached_engine_version(state, binary.as_deref())
+    } else {
+        binary.as_deref().and_then(crate::devices::engine_version)
+    }
 }
 
 /// A tag is used directly as a directory name under the engine store, so it
@@ -851,7 +901,7 @@ pub struct RefImageInfo {
 /// The cap bounds the read, not the open: `File::open` on a FIFO still blocks
 /// until a writer appears. That is acceptable here because the path comes from
 /// the user's own file picker or drop, not from anything remote.
-fn inspect_ref_image(path: &str) -> Result<RefImageInfo, String> {
+pub(crate) fn inspect_ref_image(path: &str) -> Result<RefImageInfo, String> {
     use std::io::Read;
     let f = std::fs::File::open(path).map_err(|e| format!("Could not read {path}: {e}"))?;
     let mut head = Vec::new();
@@ -1871,6 +1921,72 @@ fn settled_family(candidates: &[String]) -> String {
     }
 }
 
+/// The agent endpoint as Preferences shows it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct McpStatus {
+    pub enabled: bool,
+    pub port: u16,
+    pub token: String,
+    pub listening: bool,
+    pub error: Option<String>,
+}
+
+fn mcp_status_of(state: &AppState) -> McpStatus {
+    let cfg = state.config.lock().unwrap();
+    McpStatus {
+        enabled: cfg.mcp_enabled,
+        port: cfg.mcp_port,
+        token: cfg.mcp_token.clone(),
+        listening: state.mcp.lock().unwrap().is_some(),
+        error: state.mcp_error.lock().unwrap().clone(),
+    }
+}
+
+/// Change the endpoint's settings, save them, and bring the listener in line.
+fn mcp_update(app: &AppHandle, state: &AppState, change: impl FnOnce(&mut AppConfig)) -> McpStatus {
+    {
+        let mut cfg = state.config.lock().unwrap();
+        change(&mut cfg);
+        if cfg.mcp_enabled && cfg.mcp_token.is_empty() {
+            cfg.mcp_token = crate::mcp::token::new_token();
+        }
+        *state.mcp_token.lock().unwrap() = cfg.mcp_token.clone();
+        let _ = config::save_config_to(&config::config_file_path(), &cfg);
+    }
+    crate::mcp::app_backend::apply(app, state);
+    mcp_status_of(state)
+}
+
+/// Start the endpoint at launch (it was left on). Makes a token if a
+/// hand-edited config has none.
+pub fn mcp_start(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    mcp_update(app, &state, |_| {});
+}
+
+#[tauri::command]
+pub fn mcp_status(state: State<AppState>) -> McpStatus {
+    mcp_status_of(&state)
+}
+
+#[tauri::command]
+pub fn mcp_set_enabled(app: AppHandle, state: State<AppState>, on: bool) -> McpStatus {
+    mcp_update(&app, &state, |c| c.mcp_enabled = on)
+}
+
+#[tauri::command]
+pub fn mcp_set_port(app: AppHandle, state: State<AppState>, port: u16) -> Result<McpStatus, String> {
+    if !crate::mcp::app_backend::valid_port(port) {
+        return Err("Choose a port from 1024 to 65535.".into());
+    }
+    Ok(mcp_update(&app, &state, |c| c.mcp_port = port))
+}
+
+#[tauri::command]
+pub fn mcp_new_token(app: AppHandle, state: State<AppState>) -> McpStatus {
+    mcp_update(&app, &state, |c| c.mcp_token = crate::mcp::token::new_token())
+}
+
 #[tauri::command]
 pub fn list_loras(state: State<AppState>) -> Vec<loras::LoraInfo> {
     let models_dir = state.config.lock().unwrap().models_dir.clone();
@@ -2588,6 +2704,10 @@ mod tests {
             engine_version: Arc::new(Mutex::new(None)),
             generating: Arc::new(AtomicBool::new(false)),
             run_origin: Arc::new(Mutex::new(None)),
+            last_stats: Arc::new(Mutex::new(None)),
+            mcp: Mutex::new(None),
+            mcp_error: Mutex::new(None),
+            mcp_token: Arc::new(Mutex::new(String::new())),
         }
     }
 

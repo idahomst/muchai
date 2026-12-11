@@ -1,6 +1,6 @@
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppConfig, GalleryItem, GenerationRequest, ProgressUpdate, SystemStats, DownloadProgress, GpuDevice, RecipeInfo, GenDefaults, LibraryEntry, RatedCatalogEntry, ManifestFlags, ModelComponents, LibraryFit, SpaceCheck, ReclaimableModel, LoraInfo, AddedLora, EngineSelection, EngineStatus, EngineUpdate, ChangeEntry, RefImageInfo, UrlAddPlan } from "./types";
+import type { AppConfig, GalleryItem, GenerationRequest, ProgressUpdate, SystemStats, DownloadProgress, GpuDevice, RecipeInfo, GenDefaults, LibraryEntry, RatedCatalogEntry, ManifestFlags, ModelComponents, LibraryFit, SpaceCheck, ReclaimableModel, LoraInfo, AddedLora, EngineSelection, EngineStatus, EngineUpdate, ChangeEntry, RefImageInfo, UrlAddPlan, McpStatus } from "./types";
 
 export const getSettings = () => invoke<AppConfig>("get_settings");
 /** Enumerate Vulkan devices the engine can target (cached server-side). */
@@ -13,6 +13,13 @@ export const generate = (request: GenerationRequest) =>
 /** Move a generated image (and its sidecar) to the OS trash. */
 export const deleteImage = (path: string) => invoke<void>("delete_image", { imagePath: path });
 export const cancelGeneration = () => invoke<void>("cancel_generation");
+
+/** The agent endpoint (local MCP server) as Preferences shows it. */
+export const mcpStatus = () => invoke<McpStatus>("mcp_status");
+export const mcpSetEnabled = (on: boolean) => invoke<McpStatus>("mcp_set_enabled", { on });
+/** Rejects with a sentence for a port below 1024. */
+export const mcpSetPort = (port: number) => invoke<McpStatus>("mcp_set_port", { port });
+export const mcpNewToken = () => invoke<McpStatus>("mcp_new_token");
 export const pickModelFile = (startDir?: string) =>
   invoke<string | null>("pick_model_file", { startDir: startDir ?? null });
 export const pickRefImageDialog = (startDir?: string) =>
