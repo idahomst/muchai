@@ -519,6 +519,18 @@ fn engine_for(origin: RunOrigin, selected: &EngineSelection) -> EngineSelection 
 
 /// Only the user's own runs become "last used settings": an agent's run must
 /// not change what the composer shows at the next launch.
+/// The seed the engine is given. A random seed (-1) is picked here: the
+/// engine no longer reports the seed it chooses, and an image whose seed is
+/// unknown can never be made again. Kept within 0..=i32::MAX, which every
+/// engine build accepts.
+pub(crate) fn concrete_seed(seed: i64) -> i64 {
+    if seed >= 0 {
+        return seed;
+    }
+    let b = uuid::Uuid::new_v4().into_bytes();
+    (u32::from_le_bytes([b[0], b[1], b[2], b[3]]) & 0x7fff_ffff) as i64
+}
+
 fn persists_last_request(origin: RunOrigin) -> bool {
     origin == RunOrigin::User
 }
@@ -662,9 +674,12 @@ async fn run_claimed(
     // model.json here — the last stop before the engine — so a stale snapshot
     // (frontend store, persisted last_request, or a hand-edited manifest) can
     // never send wrong component paths. Ad-hoc models keep their literal ref.
+    // The seed as asked for: a random choice stays random for the next run.
+    let asked_seed = request.seed;
     let request = {
         let mut r = request;
         r.model = library::resolve_request_model(std::path::Path::new(&cfg.models_dir), &r)?;
+        r.seed = concrete_seed(r.seed);
         r
     };
     if let ModelRef::MultiFile(c) = &request.model {
@@ -815,7 +830,7 @@ async fn run_claimed(
             let mut items = Vec::with_capacity(produced.len());
             for (i, path) in produced {
                 // Prefer the engine-reported seed; otherwise derive it (base + i,
-                // or leave -1 when the base was random and unreported).
+                // the base is never -1 here: `concrete_seed` picked it).
                 let seed = seeds.get(i).copied().unwrap_or(if request.seed >= 0 {
                     request.seed + i as i64
                 } else {
@@ -853,6 +868,7 @@ async fn run_claimed(
             if persists_last_request(origin) {
                 let mut c = state.config.lock().unwrap();
                 c.last_request = request.clone();
+                c.last_request.seed = asked_seed;
                 let _ = config::save_config_to(&config::config_file_path(), &c);
             }
             let mut notices = std::mem::take(&mut *notices.lock().unwrap());
@@ -3233,6 +3249,17 @@ mod tests {
     fn cancel_with_nothing_running_says_so() {
         let state = test_state();
         assert_eq!(cancel_run(&state, RunOrigin::Agent).unwrap_err(), "Nothing is running.");
+    }
+
+    #[test]
+    fn a_random_seed_is_picked_before_the_engine_runs() {
+        // The engine no longer reports the seed it picks for -1, so MuchAI
+        // must choose it, or the image can never be reproduced.
+        assert_eq!(concrete_seed(7), 7);
+        assert_eq!(concrete_seed(0), 0);
+        let picks: Vec<i64> = (0..8).map(|_| concrete_seed(-1)).collect();
+        assert!(picks.iter().all(|&s| (0..=i32::MAX as i64).contains(&s)), "{picks:?}");
+        assert!(picks.iter().any(|&s| s != picks[0]), "not random: {picks:?}");
     }
 
     #[test]
