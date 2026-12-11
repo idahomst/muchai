@@ -8,6 +8,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
+/// Does a settings change, (enabled, port) before and after, need the
+/// listener restarted? A new token does not: it is read on every request.
+pub fn needs_restart(before: (bool, u16), after: (bool, u16)) -> bool {
+    before.0 != after.0 || (after.0 && before.1 != after.1)
+}
+
 /// Ports below 1024 need root on Linux.
 pub fn valid_port(p: u16) -> bool {
     p >= 1024
@@ -267,6 +273,15 @@ mod tests {
         let e = check_copy_to(file.to_str().unwrap()).unwrap_err();
         assert!(e.contains("not a folder"), "{e}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_switching_or_a_new_port_restarts_the_listener() {
+        assert!(!needs_restart((true, 27860), (true, 27860)), "a new token is read per request");
+        assert!(needs_restart((false, 27860), (true, 27860)));
+        assert!(needs_restart((true, 27860), (false, 27860)));
+        assert!(needs_restart((true, 27860), (true, 27861)));
+        assert!(!needs_restart((false, 27860), (false, 27861)), "nothing to restart while off");
     }
 
     #[test]

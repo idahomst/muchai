@@ -11,7 +11,7 @@ use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use tiny_http::{Header, Method, Request, Response, Server};
+use tiny_http::{Method, Request, Server};
 
 /// Largest request body accepted.
 const MAX_BODY: usize = 1 << 20;
@@ -124,24 +124,46 @@ fn header<'a>(rq: &'a Request, name: &'static str) -> Option<&'a str> {
     rq.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str())
 }
 
-fn h(name: &str, value: &str) -> Header {
-    Header::from_bytes(name.as_bytes(), value.as_bytes()).expect("static header")
+fn reason(status: u16) -> &'static str {
+    match status {
+        200 => "OK",
+        202 => "Accepted",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        413 => "Payload Too Large",
+        _ => "",
+    }
+}
+
+/// Answer and close the connection. tiny_http would keep it alive, and a
+/// kept-alive connection outlives the listener: a request sent on it after
+/// the endpoint is switched off would wait forever for an answer. A fresh
+/// connection per request costs nothing on 127.0.0.1.
+fn send(mut rq: Request, status: u16, content_type: Option<&str>, body: &[u8], extra: &[(&str, &str)]) {
+    // Consume whatever body is left (bounded), so closing does not reset the
+    // connection before the client has read the answer.
+    let _ = std::io::copy(&mut rq.as_reader().take(MAX_BODY as u64 + 1), &mut std::io::sink());
+    let mut head = format!("HTTP/1.1 {status} {}\r\n", reason(status));
+    if let Some(ct) = content_type {
+        head.push_str(&format!("Content-Type: {ct}\r\n"));
+    }
+    for (k, v) in extra {
+        head.push_str(&format!("{k}: {v}\r\n"));
+    }
+    head.push_str(&format!("Content-Length: {}\r\nConnection: close\r\n\r\n", body.len()));
+    let mut out = rq.into_writer();
+    let _ = out.write_all(head.as_bytes()).and_then(|_| out.write_all(body)).and_then(|_| out.flush());
 }
 
 fn text(rq: Request, status: u16, body: &str) {
-    let _ = rq.respond(
-        Response::from_string(body)
-            .with_status_code(status)
-            .with_header(h("Content-Type", "text/plain; charset=utf-8")),
-    );
+    send(rq, status, Some("text/plain; charset=utf-8"), body.as_bytes(), &[]);
 }
 
-fn json_reply(rq: Request, v: &Value, extra: Option<Header>) {
-    let mut resp = Response::from_string(v.to_string()).with_header(h("Content-Type", "application/json"));
-    if let Some(x) = extra {
-        resp.add_header(x);
-    }
-    let _ = rq.respond(resp);
+fn json_reply(rq: Request, v: &Value, extra: &[(&str, &str)]) {
+    send(rq, 200, Some("application/json"), v.to_string().as_bytes(), extra);
 }
 
 fn serve(ctx: &Ctx, mut rq: Request) {
@@ -154,9 +176,7 @@ fn serve(ctx: &Ctx, mut rq: Request) {
         return text(rq, 404, "Not found. The endpoint is /mcp.");
     }
     if *rq.method() != Method::Post {
-        let resp = Response::from_string("Use POST.").with_status_code(405).with_header(h("Allow", "POST"));
-        let _ = rq.respond(resp);
-        return;
+        return send(rq, 405, Some("text/plain; charset=utf-8"), b"Use POST.", &[("Allow", "POST")]);
     }
     if rq.body_length().is_some_and(|n| n > MAX_BODY) {
         return text(rq, 413, "Request too large.");
@@ -172,7 +192,7 @@ fn serve(ctx: &Ctx, mut rq: Request) {
         Ok(v) => v,
         Err(_) => {
             let err = json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "Parse error: the body is not JSON."}});
-            return json_reply(rq, &err, None);
+            return json_reply(rq, &err, &[]);
         }
     };
     let method = msg.get("method").and_then(Value::as_str).unwrap_or("");
@@ -182,8 +202,7 @@ fn serve(ctx: &Ctx, mut rq: Request) {
         if ctx.inflight.lock().unwrap().contains(&id) {
             let _ = ctx.backend.cancel();
         }
-        let _ = rq.respond(Response::empty(202));
-        return;
+        return send(rq, 202, None, b"", &[]);
     }
 
     let is_generate = method == "tools/call" && msg.pointer("/params/name") == Some(&json!("muchai_generate"));
@@ -191,12 +210,11 @@ fn serve(ctx: &Ctx, mut rq: Request) {
         return stream_generate(ctx, rq, &msg);
     }
     match rpc::handle(ctx.backend.as_ref(), &msg, &|_, _| {}) {
-        Reply::None => {
-            let _ = rq.respond(Response::empty(202));
-        }
+        Reply::None => send(rq, 202, None, b"", &[]),
         Reply::Json(v) => {
-            let session = (method == "initialize").then(|| h("Mcp-Session-Id", &uuid::Uuid::new_v4().simple().to_string()));
-            json_reply(rq, &v, session);
+            let session = uuid::Uuid::new_v4().simple().to_string();
+            let extra: &[(&str, &str)] = if method == "initialize" { &[("Mcp-Session-Id", &session)] } else { &[] };
+            json_reply(rq, &v, extra);
         }
     }
 }
@@ -487,6 +505,48 @@ mod tests {
         assert_eq!(f.mock.cancels.load(Ordering::Acquire), 1);
         tx.send(()).unwrap();
         run.join().unwrap();
+    }
+
+    #[test]
+    fn every_response_closes_the_connection() {
+        // A kept-alive connection outlives a listener restart (New token used
+        // to restart it; switching off still does), and a request sent on it
+        // afterwards would wait forever for an answer.
+        let f = fixture();
+        let ok = ureq::post(&f.url).set("Authorization", &format!("Bearer {TOKEN}")).send_string(PING).unwrap();
+        assert_eq!(ok.header("Connection"), Some("close"));
+        let (status, _, _) = post(&f.url, None, PING);
+        assert_eq!(status, 401);
+        let denied = match ureq::post(&f.url).send_string(PING) {
+            Err(ureq::Error::Status(_, r)) => r,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(denied.header("Connection"), Some("close"));
+        let note = ureq::post(&f.url)
+            .set("Authorization", &format!("Bearer {TOKEN}"))
+            .send_string(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
+            .unwrap();
+        assert_eq!((note.status(), note.header("Connection")), (202, Some("close")));
+    }
+
+    #[test]
+    fn a_request_after_stop_is_refused_not_left_hanging() {
+        use std::io::{Read, Write};
+        let mut f = fixture();
+        let port = f.server.as_ref().unwrap().port();
+        // A client that keeps its connection open after the first answer.
+        let mut s = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        let rq = format!("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {TOKEN}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{PING}", PING.len());
+        s.write_all(rq.as_bytes()).unwrap();
+        let mut buf = vec![0u8; 4096];
+        let n = s.read(&mut buf).expect("an answer");
+        let head = String::from_utf8_lossy(&buf[..n]).to_string();
+        assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+        assert!(head.contains("Connection: close"), "the client is told not to reuse it: {head}");
+        drop(s); // as a client that honours Connection: close does
+        f.server.take().unwrap().stop();
+        assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_err(), "stopped means refused");
     }
 
     #[test]

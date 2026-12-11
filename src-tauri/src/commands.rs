@@ -40,6 +40,9 @@ pub struct AppState {
     pub generating: Arc<AtomicBool>,
     /// Who holds `generating` while a run is in flight; `None` otherwise.
     pub run_origin: Arc<Mutex<Option<RunOrigin>>>,
+    /// The request of the run in flight, so a window that loads mid-run (or a
+    /// refused Generate) can show an agent's run it never saw start.
+    pub run_request: Mutex<Option<GenerationRequest>>,
     /// The latest system-stats tick, for the agent endpoint's status tool.
     pub last_stats: Arc<Mutex<Option<crate::types::SystemStats>>>,
     /// The agent endpoint's listener while it runs, and why it is not running
@@ -485,6 +488,26 @@ pub fn cancel_run(state: &AppState, requester: RunOrigin) -> Result<(), String> 
     Ok(())
 }
 
+/// The run in flight, as the app shows it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct CurrentRun {
+    pub origin: RunOrigin,
+    pub request: GenerationRequest,
+}
+
+fn current_run_of(state: &AppState) -> Option<CurrentRun> {
+    let origin = (*state.run_origin.lock().unwrap())?;
+    let request = state.run_request.lock().unwrap().clone()?;
+    Some(CurrentRun { origin, request })
+}
+
+/// What is generating right now, if anything: for a window that loads in the
+/// middle of an agent's run, or whose Generate was refused because one began.
+#[tauri::command]
+pub fn current_run(state: State<AppState>) -> Option<CurrentRun> {
+    current_run_of(&state)
+}
+
 /// Which engine a run uses. Agent runs always use the built-in engine: it is
 /// the one this MuchAI build was tested with, whatever the user switched to.
 fn engine_for(origin: RunOrigin, selected: &EngineSelection) -> EngineSelection {
@@ -602,11 +625,13 @@ pub async fn generate_core(
     // Claimed first, before any work: everything below assumes it is the only
     // run in flight. Released when `_run` drops on any exit path.
     let _run = RunGuard::claim_run(&state.generating, &state.run_origin, origin)?;
+    *state.run_request.lock().unwrap() = Some(request.clone());
     let _ = app.emit(
         "generation:started",
         serde_json::json!({ "origin": origin, "request": &request }),
     );
     let result = run_claimed(app, state, request, origin, on_progress).await;
+    *state.run_request.lock().unwrap() = None;
     let _ = app.emit(
         "generation:finished",
         serde_json::json!({
@@ -1944,16 +1969,21 @@ fn mcp_status_of(state: &AppState) -> McpStatus {
 
 /// Change the endpoint's settings, save them, and bring the listener in line.
 fn mcp_update(app: &AppHandle, state: &AppState, change: impl FnOnce(&mut AppConfig)) -> McpStatus {
-    {
+    let restart = {
         let mut cfg = state.config.lock().unwrap();
+        let before = (cfg.mcp_enabled, cfg.mcp_port);
         change(&mut cfg);
         if cfg.mcp_enabled && cfg.mcp_token.is_empty() {
             cfg.mcp_token = crate::mcp::token::new_token();
         }
         *state.mcp_token.lock().unwrap() = cfg.mcp_token.clone();
         let _ = config::save_config_to(&config::config_file_path(), &cfg);
+        crate::mcp::app_backend::needs_restart(before, (cfg.mcp_enabled, cfg.mcp_port))
+    };
+    // A new token needs no restart: the listener reads it on every request.
+    if restart {
+        crate::mcp::app_backend::apply(app, state);
     }
-    crate::mcp::app_backend::apply(app, state);
     mcp_status_of(state)
 }
 
@@ -1962,6 +1992,7 @@ fn mcp_update(app: &AppHandle, state: &AppState, change: impl FnOnce(&mut AppCon
 pub fn mcp_start(app: &AppHandle) {
     let state = app.state::<AppState>();
     mcp_update(app, &state, |_| {});
+    crate::mcp::app_backend::apply(app, &state);
 }
 
 #[tauri::command]
@@ -2704,6 +2735,7 @@ mod tests {
             engine_version: Arc::new(Mutex::new(None)),
             generating: Arc::new(AtomicBool::new(false)),
             run_origin: Arc::new(Mutex::new(None)),
+            run_request: Mutex::new(None),
             last_stats: Arc::new(Mutex::new(None)),
             mcp: Mutex::new(None),
             mcp_error: Mutex::new(None),
@@ -3207,6 +3239,20 @@ mod tests {
     fn only_user_runs_persist_last_request() {
         assert!(persists_last_request(RunOrigin::User));
         assert!(!persists_last_request(RunOrigin::Agent));
+    }
+
+    #[test]
+    fn current_run_reports_the_running_request_and_who_started_it() {
+        let state = test_state();
+        assert!(current_run_of(&state).is_none());
+        let req = GenerationRequest { prompt: "an apple".into(), ..Default::default() };
+        let guard = RunGuard::claim_run(&state.generating, &state.run_origin, RunOrigin::Agent).unwrap();
+        *state.run_request.lock().unwrap() = Some(req.clone());
+        let run = current_run_of(&state).expect("a run is in flight");
+        assert_eq!((run.origin, run.request.prompt.as_str()), (RunOrigin::Agent, "an apple"));
+        drop(guard);
+        *state.run_request.lock().unwrap() = None;
+        assert!(current_run_of(&state).is_none());
     }
 
     #[test]

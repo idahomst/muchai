@@ -56,6 +56,9 @@ export const onLoraMissing = (cb: (name: string) => void): Promise<UnlistenFn> =
 export const onCrashedAfterSave = (cb: () => void): Promise<UnlistenFn> =>
   listen("generation:crashed_after_save", () => cb());
 
+/** What is generating right now, if anything. */
+export const currentRun = () => invoke<RunStarted | null>("current_run");
+
 /** A run started or ended, whoever started it. The app acts on an agent's
  *  runs only: its own it tracks through `generate`. */
 export interface RunStarted { origin: RunOrigin; request: GenerationRequest }

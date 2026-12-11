@@ -2,7 +2,8 @@
   import { get } from "svelte/store";
   import { onMount } from "svelte";
   import { request, genStatus, history, currentImage, currentItem, settings, gpuDevices, livePreview, loras, engineInstalling, pendingRun, viewingLive, runOrigin } from "../stores";
-  import { generate, cancelGeneration, imageSrc, listHistory, onProgress, onPreview, onLoraMissing, onCrashedAfterSave, onRunStarted, onRunFinished, engineSelect, engineStatus } from "../api";
+  import { generate, cancelGeneration, imageSrc, listHistory, onProgress, onPreview, onLoraMissing, onCrashedAfterSave, onRunStarted, onRunFinished, currentRun, engineSelect, engineStatus } from "../api";
+  import { userRunOwnsView } from "../runState";
   import { modelIsSet } from "../types";
 
 
@@ -91,8 +92,15 @@
         currentItem.set(items[0]);
       }
       history.set(await listHistory());
-      genStatus.set({ kind: "idle" });
+      if (userRunOwnsView(get(runOrigin))) genStatus.set({ kind: "idle" });
     } catch (e) {
+      // Refused because an agent has just started: show its run, not an error.
+      const now = await currentRun().catch(() => null);
+      if (now?.origin === "agent") {
+        agentStarted(now.request);
+        return;
+      }
+      if (!userRunOwnsView(get(runOrigin))) return;
       genStatus.set({ kind: "error", message: String(e) });
       // Deliberately not awaited: `engine_status` can spend ten seconds probing
       // an engine that has stopped answering — exactly the case this button
@@ -107,6 +115,10 @@
         .then((s) => { revertable = s.selection.type === "downloaded" && !s.fell_back; })
         .catch(() => {});
     } finally {
+      // An agent's run took over the view while this one was finishing (or
+      // this one was refused because of it): its tile, progress and Cancel
+      // stay. agentFinished hands the view back.
+      if (!userRunOwnsView(get(runOrigin))) return;
       // Drop the live draft on every outcome (success, error, cancel-as-empty)
       // so the final image / prior view shows and no stale frame lingers.
       // previewTick is deliberately NOT reset — it must keep increasing across
@@ -192,6 +204,8 @@
     const unCrash = onCrashedAfterSave(() => { if (get(runOrigin) !== "agent") crashedAfterSave = true; });
     const unStarted = onRunStarted((e) => { if (e.origin === "agent") agentStarted(e.request); });
     const unFinished = onRunFinished((e) => { if (e.origin === "agent") agentFinished(); });
+    // A window that loads while an agent is generating never saw it start.
+    currentRun().then((r) => { if (r?.origin === "agent") agentStarted(r.request); }).catch(() => {});
     window.addEventListener("keydown", onKey);
     return () => { un.then((f) => f()); unPreview.then((f) => f()); unLora.then((f) => f()); unCrash.then((f) => f()); unStarted.then((f) => f()); unFinished.then((f) => f()); window.removeEventListener("keydown", onKey); };
   });
