@@ -68,7 +68,18 @@ impl McpServer {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
-        // Dropping the last `Arc<Server>` here closes the socket.
+        let port = self.port;
+        // Dropping the last `Arc<Server>` asks tiny_http to close, but its own
+        // accept thread drops the socket a moment later, unjoined. Wait for
+        // the port to come free, so "off" means refused at once and switching
+        // straight back on does not find the port still taken.
+        drop(self);
+        for _ in 0..100 {
+            if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
     }
 }
 
