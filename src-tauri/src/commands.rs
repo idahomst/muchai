@@ -1,7 +1,7 @@
 use crate::engine::{self, ChildSlot, GenError};
 use crate::types::{
     AppConfig, DownloadProgress, EngineSelection, GalleryItem, GenerationRequest, GpuDevice,
-    RunOrigin,
+    ProgressUpdate, RunOrigin,
 };
 use crate::recipes::{self, ComponentRole};
 use crate::types::ModelRef;
@@ -398,14 +398,69 @@ pub fn preview_path() -> PathBuf {
 
 #[tauri::command]
 pub fn cancel_generation(state: State<AppState>) {
-    if let Some(mut child) = state.child.lock().unwrap().take() {
-        let _ = child.kill();
-    }
-    // Remove the live-preview draft immediately so a cancelled run leaves
-    // nothing behind. The run's own cleanup (in `generate`) also deletes it,
-    // but cancel may win the race. Best-effort.
-    let _ = std::fs::remove_file(preview_path());
+    // The user may cancel any run, theirs or an agent's. "Nothing is running"
+    // is not worth reporting to the Cancel button.
+    let _ = cancel_run(&state, RunOrigin::User);
 }
+
+/// Stop the current run on behalf of `requester`.
+///
+/// The user can stop anything. An agent can stop only an agent's run: the
+/// user's own image is never thrown away by a tool call.
+pub fn cancel_run(state: &AppState, requester: RunOrigin) -> Result<(), String> {
+    // Read the holder and take the child under the child lock, so the run
+    // cannot change hands between the check and the kill.
+    let mut child = state.child.lock().unwrap();
+    let holder = *state.run_origin.lock().unwrap();
+    match (holder, requester) {
+        (None, RunOrigin::Agent) => return Err("Nothing is running.".into()),
+        (Some(RunOrigin::User), RunOrigin::Agent) => {
+            return Err(
+                "The current run was started in the app; it can only be cancelled there.".into(),
+            )
+        }
+        _ => {}
+    }
+    if let Some(mut c) = child.take() {
+        let _ = c.kill();
+    }
+    drop(child);
+    // Remove the live-preview draft immediately so a cancelled run leaves
+    // nothing behind. The run's own cleanup (in `generate_core`) also deletes
+    // it, but cancel may win the race. Best-effort.
+    let _ = std::fs::remove_file(preview_path());
+    if holder.is_none() {
+        return Err("Nothing is running.".into());
+    }
+    Ok(())
+}
+
+/// Which engine a run uses. Agent runs always use the built-in engine: it is
+/// the one this MuchAI build was tested with, whatever the user switched to.
+fn engine_for(origin: RunOrigin, selected: &EngineSelection) -> EngineSelection {
+    match origin {
+        RunOrigin::User => selected.clone(),
+        RunOrigin::Agent => EngineSelection::Builtin,
+    }
+}
+
+/// Only the user's own runs become "last used settings": an agent's run must
+/// not change what the composer shows at the next launch.
+fn persists_last_request(origin: RunOrigin) -> bool {
+    origin == RunOrigin::User
+}
+
+/// What a finished run produced, plus plain-language notes about it (a LoRA
+/// the engine skipped, a driver crash after saving) for callers that are not
+/// listening to the app's events.
+pub struct RunOutcome {
+    pub items: Vec<GalleryItem>,
+    pub notices: Vec<String>,
+}
+
+/// Text shown when the engine crashed while closing, after every image was
+/// saved. Mirrors the composer's note.
+const CRASHED_AFTER_SAVE_NOTICE: &str = "The picture is saved and fine. Right after saving it, the image engine crashed while closing — a known fault in some graphics drivers (seen with NVIDIA), not a problem with the picture.";
 
 /// Whether this run's reference images may reach the engine, or why not.
 ///
@@ -477,10 +532,57 @@ pub async fn generate(
     state: State<'_, AppState>,
     request: GenerationRequest,
 ) -> Result<Vec<GalleryItem>, String> {
+    generate_core(&app, &state, request, RunOrigin::User, Box::new(|_| {}))
+        .await
+        .map(|o| o.items)
+}
+
+/// One generation run, for the app (`User`) or a coding agent (`Agent`).
+///
+/// Emits `generation:started` once the run holds the slot and
+/// `generation:finished` on every exit after that, so the app can show an
+/// agent's run as it happens.
+pub async fn generate_core(
+    app: &AppHandle,
+    state: &AppState,
+    request: GenerationRequest,
+    origin: RunOrigin,
+    on_progress: Box<dyn Fn(ProgressUpdate) + Send>,
+) -> Result<RunOutcome, String> {
     // Claimed first, before any work: everything below assumes it is the only
     // run in flight. Released when `_run` drops on any exit path.
-    let _run = RunGuard::claim_run(&state.generating, &state.run_origin, RunOrigin::User)?;
-    let cfg = state.config.lock().unwrap().clone();
+    let _run = RunGuard::claim_run(&state.generating, &state.run_origin, origin)?;
+    let _ = app.emit(
+        "generation:started",
+        serde_json::json!({ "origin": origin, "request": &request }),
+    );
+    let result = run_claimed(app, state, request, origin, on_progress).await;
+    let _ = app.emit(
+        "generation:finished",
+        serde_json::json!({
+            "origin": origin,
+            "ok": result.is_ok(),
+            "error": result.as_ref().err(),
+        }),
+    );
+    result
+}
+
+/// The body of a run; the caller holds the generation slot.
+async fn run_claimed(
+    app: &AppHandle,
+    state: &AppState,
+    request: GenerationRequest,
+    origin: RunOrigin,
+    on_progress: Box<dyn Fn(ProgressUpdate) + Send>,
+) -> Result<RunOutcome, String> {
+    let mut cfg = state.config.lock().unwrap().clone();
+    // An agent always runs the built-in engine (see `engine_for`). The device
+    // list is cached per engine, so a run on a different engine than the
+    // selected one enumerates afresh: another build may number the GPUs
+    // differently, and `--backend vulkanN` must never land on the wrong one.
+    let other_engine = engine_for(origin, &cfg.engine) != cfg.engine;
+    cfg.engine = engine_for(origin, &cfg.engine);
     // Single source of truth: for a managed model, re-read its components from
     // model.json here — the last stop before the engine — so a stale snapshot
     // (frontend store, persisted last_request, or a hand-edited manifest) can
@@ -520,15 +622,18 @@ pub async fn generate(
     // Validate the saved device against the enumerated list (cached) and map it
     // to a backend; a stale/absent selection falls back to the engine default
     // when a real GPU exists, or to the CPU backend when none does.
-    let binary = resolve_binary(&app, &cfg)
+    let binary = resolve_binary(app, &cfg)
         .ok_or_else(|| "stable-diffusion engine not found. Set its path in Settings.".to_string())?;
     let backend = {
-        // Enumerate on demand (and cache) if the picker never warmed the list,
-        // so a stored selection is always validated before mapping to a backend.
-        let mut guard = state.gpu_devices.lock().unwrap();
-        let devices = guard
-            .get_or_insert_with(|| crate::devices::enumerate(&binary))
-            .clone();
+        let devices = if other_engine {
+            crate::devices::enumerate(&binary)
+        } else {
+            // Enumerate on demand (and cache) if the picker never warmed the
+            // list, so a stored selection is always validated before mapping
+            // to a backend.
+            let mut guard = state.gpu_devices.lock().unwrap();
+            guard.get_or_insert_with(|| crate::devices::enumerate(&binary)).clone()
+        };
         crate::devices::resolve_backend(cfg.gpu_device.clone(), &devices)
     };
 
@@ -563,6 +668,8 @@ pub async fn generate(
         lora_dir,
         ref_images,
     };
+    let notices: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let notices2 = notices.clone();
 
     // Run the (blocking) engine on a worker thread so the async command yields.
     let joined = tauri::async_runtime::spawn_blocking(move || {
@@ -573,9 +680,13 @@ pub async fn generate(
             engine::RunOptions { backend: backend_owned.as_deref(), opts: engine_opts },
             &slot,
             |p| {
+                on_progress(p);
                 let _ = app2.emit("generation:progress", p);
             },
             |name| {
+                notices2.lock().unwrap().push(format!(
+                    "The engine could not find the LoRA \"{name}\" and made the image without it."
+                ));
                 let _ = app3.emit("generation:lora_missing", name);
             },
         )
@@ -658,26 +769,28 @@ pub async fn generate(
                     batch_id: id.clone(),
                     batch_index: i as u32,
                     batch_size: produced_len as u32,
-                    origin: RunOrigin::User,
+                    origin,
                 };
                 gallery::write_sidecar(&path, &item).map_err(|e| e.to_string())?;
                 items.push(item);
             }
             // persist last-used request (the original, with its batch settings)
-            {
+            if persists_last_request(origin) {
                 let mut c = state.config.lock().unwrap();
                 c.last_request = request.clone();
                 let _ = config::save_config_to(&config::config_file_path(), &c);
             }
+            let mut notices = std::mem::take(&mut *notices.lock().unwrap());
             if crash_tail.is_some() {
+                notices.push(CRASHED_AFTER_SAVE_NOTICE.to_string());
                 let _ = app.emit("generation:crashed_after_save", ());
             }
-            Ok(items)
+            Ok(RunOutcome { items, notices })
         }
         // User pressed Cancel: not a failure. Return no images so the frontend
         // drops back to idle (keeping the current preview) instead of showing a
         // red error, ready for the next run.
-        Err(GenError::Cancelled) => Ok(Vec::new()),
+        Err(GenError::Cancelled) => Ok(RunOutcome { items: Vec::new(), notices: Vec::new() }),
         Err(GenError::NonZero { oom: true, .. }) => Err(
             "Out of GPU memory. Try a smaller width/height or batch count.".to_string(),
         ),
@@ -2934,6 +3047,46 @@ mod tests {
             &Downloaded { tag: "master-797-5ef4a75".into() },
             &Downloaded { tag: "master-797-5ef4a75".into() }
         ));
+    }
+
+    #[test]
+    fn agent_runs_use_the_builtin_engine() {
+        let downloaded = EngineSelection::Downloaded { tag: "master-1-abc".into() };
+        assert_eq!(engine_for(RunOrigin::Agent, &downloaded), EngineSelection::Builtin);
+        let custom = EngineSelection::Custom { path: "/x/sd-cli".into() };
+        assert_eq!(engine_for(RunOrigin::Agent, &custom), EngineSelection::Builtin);
+        assert_eq!(engine_for(RunOrigin::User, &downloaded), downloaded);
+        assert_eq!(engine_for(RunOrigin::User, &custom), custom);
+    }
+
+    #[test]
+    fn agent_cannot_cancel_a_user_run() {
+        let state = test_state();
+        state.generating.store(true, Ordering::Release);
+        *state.run_origin.lock().unwrap() = Some(RunOrigin::User);
+        let err = cancel_run(&state, RunOrigin::Agent).unwrap_err();
+        assert!(err.contains("started in the app"), "{err}");
+    }
+
+    #[test]
+    fn user_can_cancel_an_agent_run() {
+        let state = test_state();
+        state.generating.store(true, Ordering::Release);
+        *state.run_origin.lock().unwrap() = Some(RunOrigin::Agent);
+        assert!(cancel_run(&state, RunOrigin::User).is_ok());
+        assert!(cancel_run(&state, RunOrigin::Agent).is_ok(), "an agent may cancel its own run");
+    }
+
+    #[test]
+    fn cancel_with_nothing_running_says_so() {
+        let state = test_state();
+        assert_eq!(cancel_run(&state, RunOrigin::Agent).unwrap_err(), "Nothing is running.");
+    }
+
+    #[test]
+    fn only_user_runs_persist_last_request() {
+        assert!(persists_last_request(RunOrigin::User));
+        assert!(!persists_last_request(RunOrigin::Agent));
     }
 
     #[test]
