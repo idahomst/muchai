@@ -24,7 +24,9 @@ HuggingFace or Civitai wouldn’t be so easy, and that it places greater
 demands on users in terms of their knowledge of the models. However, a model 
 catalog could be helpful to get started.
 
-Support for LoRA and instruction-based editing has since landed.
+Support for LoRA, instruction-based editing and coding agents has since
+landed, along with a layout of its own: the picture fills the window, the
+prompt gets the full width under it, and every setting stays in view.
 
 
 ## Features
@@ -35,13 +37,21 @@ Support for LoRA and instruction-based editing has since landed.
 - **Instruction editing** — drop in a photo, say what to change ("make the sky
   stormy"), and get that change rather than a fresh picture. The output size is
   matched to your image, and you can edit the result again to keep refining.
+- **Several pictures in one edit** — attach up to 3 and refer to them by number
+  ("add the car from Picture 2 to Picture 1"). Picture 1 is the one being
+  edited.
+- **Coding agents can use it** — switch on the local endpoint in Preferences
+  and Claude Code or Opencode can make images for the project they are
+  building, with any of your models and LoRAs. It listens on this computer
+  only and needs a token.
 - **LoRA** — stack fine-tunes on a base model and dial each one's strength. Paste
   a Civitai link and the name, base model and trigger words come with it.
 - **Live preview** — watch a rough draft form as it generates, so you can cancel
   early when the composition is wrong.
 - **In-app engine updates** — MuchAI checks for new stable-diffusion.cpp builds,
-  shows you what changed, and installs one on request. The pinned build it ships
-  with always stays available to fall back to.
+  shows you what changed, and installs one on request where your system can run
+  it (upstream's builds need glibc 2.43). The pinned build it ships with always
+  stays available to fall back to.
 - **Runs on GPU or CPU** — Vulkan backend across NVIDIA / AMD / Intel, with a CPU
   fallback.
 - **Live resource monitor** — GPU / VRAM / CPU / RAM usage while you work.
@@ -53,13 +63,15 @@ Support for LoRA and instruction-based editing has since landed.
 |---|---|
 | ![Main window, light theme](docs/screenshots/main-light.png)<br>Main window (light theme) | ![Add a model](docs/screenshots/add-model.png)<br>Add a model from the curated catalog or a URL |
 | ![Edit a model](docs/screenshots/edit-model.png)<br>Edit a model's components and defaults | ![Preferences](docs/screenshots/preferences.png)<br>Preferences |
+| ![Editing with two pictures](docs/screenshots/multi-edit.png)<br>Editing with two pictures | ![Agents in Preferences](docs/screenshots/agents.png)<br>Letting coding agents use MuchAI |
 
 ## Guides
 
 - **[Making your first picture](docs/guide-basics.md)** — a walkthrough for
   someone who has never used an image generator. Start here.
 - **[Getting more out of MuchAI](docs/guide-advanced.md)** — model families,
-  quantization, fitting a model in memory, LoRAs, editing, devices.
+  quantization, fitting a model in memory, LoRAs, editing, devices, and
+  using MuchAI from a coding agent.
 
 Both ship inside the app as well: press <kbd>F1</kbd> and pick one.
 
@@ -67,7 +79,7 @@ Both ship inside the app as well: press <kbd>F1</kbd> and pick one.
 
 - Linux x86_64.
 - A Vulkan-capable GPU (NVIDIA / AMD / Intel) — or run on CPU (slower).
-- glibc 2.38 or newer.
+- glibc 2.39 or newer (Debian 13, Ubuntu 24.04, Linux Mint 22 or later).
 
 ## Install
 

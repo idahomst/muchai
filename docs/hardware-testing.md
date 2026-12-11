@@ -44,22 +44,24 @@ Record: exit code, the `auto-fit` lines, the `ggml_vulkan` device line, time
 for sampling, and whether the image looks right. For a crash, add the top of
 `coredumpctl gdb <pid> -A "-batch -ex bt"`.
 
-## Current release: 1.7.1
+## Current release: 1.8.0
 
 What this release changes, and so what the checklist's "release-specific"
 items mean right now:
 
 - Engine `master-1204-682da3a`, built from source by `scripts/build-engine.sh`
-  (upstream's own Linux builds now need glibc 2.43).
+  (upstream's own Linux builds now need glibc 2.43). This engine no longer
+  prints the seed it picks for `--seed -1`, so MuchAI picks it.
 - Catalog: Krea 2 Turbo (Q4_K_M, Q8_0) and Qwen-Image 2.1 Turbo (Q4_K_M,
   Q8_0) added; Z-Image Turbo and FLUX.2 klein 9B now from unsloth. Model
   folders are named after the model (`model-<uuid>` folders are migrated).
-- Qwen-Image 2.1 and Flux.3 klein support (recipes `qwen-image-2.1`, `flux3`).
-  Both generate and edit: the reference image is optional.
-- Catalog: Flux.3 klein UD-Q4_K_XL and Q8_0, Qwen-Image 2.1 Q4_K_M and Q8_0.
-  FLUX.1, Qwen-Image and Qwen-Image-Edit entries removed (their recipes stay).
-- `--llm_vision` is passed only with a reference image.
-- The gallery no longer records a reference image the run did not use.
+- New layout: model and LoRA chips on top, settings chips under them, the
+  composer under the picture, history on the right.
+- Up to 3 pictures in one edit; Picture 1 is the base.
+- Agent endpoint (MCP over HTTP) on `127.0.0.1:27860`, off by default.
+- A driver crash after `N/N images saved` is reported as a saved run, not a
+  failure.
+- Antwerp Blue & Golden Yellow palette.
 
 Qwen-Image 2.1 files used so far (install under
 `~/.local/share/muchai/models/`):
@@ -268,6 +270,18 @@ engine, `--backend vulkan1` from Preferences
 Default port 47860 failed twice with "Port 47860 is in use": it is inside
 Linux's 32768-60999 range for outgoing ports, and the app's own dev-server
 connections took it. The default is now 27860.
+
+### Desktop, RTX 3060 (2026-12-11, engine master-1204-682da3a): 1.8.0 AppImage
+
+`muchai_1.8.0_amd64.AppImage` from `scripts/build-appimage.sh`, extracted
+(`--appimage-extract`) and run on Xvfb with its own config and gallery
+folders. Status bar showed `v1.8.0`; Preferences → Engine showed
+`master-1204-682da3a` (built-in); device GPU 1, RTX 3060.
+
+| Run | Wall | Result |
+| --- | --- | --- |
+| Qwen-Image 2.1 Turbo Q4_K_M, two-picture edit, 1024x732, 8 steps, CFG 1, Euler, seed random | ~65 s (5 s polling) | right: pear from Picture 2 added to Picture 1; sidecar seed 2117538701, 2 reference images |
+| Agent endpoint switched on in Preferences | | `Listening on 127.0.0.1:27860` |
 
 ## Checklist for a new machine or release
 

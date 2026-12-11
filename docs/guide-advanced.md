@@ -26,7 +26,7 @@ rather than an error: mismatched components load happily and generate garbage.
 
 ## Choosing a family
 
-MuchAI's catalog covers seven families. They differ more than their sizes
+MuchAI's catalog covers eight families. They differ more than their sizes
 suggest.
 
 **SD 1.5** — the oldest, smallest, fastest. Native resolution 512×512. Enormous
@@ -49,6 +49,14 @@ and edits: give it a reference image and it changes that image instead.
 **Qwen-Image 2.1** — very strong at text, including non-Latin scripts, and at
 following long, structured prompts. Like Flux.3 it both generates and edits.
 Uses real guidance, at CFG 6.
+
+**Qwen-Image 2.1 Turbo** — Qwen-Image 2.1 distilled to eight steps at CFG 1.
+Several times faster than the full model, and it edits too. It shares the
+full model's text encoder and VAE, so with one installed the other downloads
+only its own model file.
+
+**Krea 2 Turbo** — eight steps at CFG 1, at 1024×1024. It generates only; it
+does not edit. It shares its text encoder with Flux.3 klein.
 
 **Older families.** FLUX.1, Qwen-Image, Qwen-Image-Edit and FLUX.1 Kontext are
 no longer in the catalog, but models you already have keep working, and you
@@ -177,9 +185,9 @@ output quality drops for no other reason.
 ## Instruction editing in depth
 
 Editing needs a model that can read a reference image: Flux.3 klein, Qwen-Image
-2.1, or the older Qwen-Image-Edit and FLUX.1 Kontext. Select one and a
+2.1 (and its Turbo), or the older Qwen-Image-Edit and FLUX.1 Kontext. Select one and a
 **＋ Picture** slot appears beside the prompt. Attach an image and the prompt box becomes
-**Instruction**; leave it empty and Flux.3 and Qwen-Image 2.1 generate from text
+**Instruction**; leave it empty and Flux.3 and the Qwen-Image 2.1 models generate from text
 as usual.
 
 The instruction must describe a *change*. "Make the sky stormy" edits the sky.
@@ -256,6 +264,13 @@ it back. That is your recovery path, and you will occasionally need it: engine
 updates are upstream releases, and a new build can change or break support for a
 specific model. If a model that worked yesterday produces noise or fails to load
 today, revert the engine before you suspect the model.
+
+**On many distributions the update cannot be installed.** stable-diffusion.cpp's
+own Linux builds now need glibc 2.43, newer than Debian 13, Ubuntu 24.04 and
+Linux Mint ship. MuchAI checks a build before installing it and refuses one
+your system cannot run, so nothing breaks; you simply stay on the built-in
+engine, which is built for glibc 2.39 and newer. A new MuchAI release brings a
+newer built-in engine.
 
 ## Using MuchAI from a coding agent
 
