@@ -30,6 +30,7 @@ sysinfo = "0.33"
 nvml-wrapper = "0.10"
 thiserror = "2"
 ureq = "2"
+tiny_http = "0.12"
 tauri-plugin-dialog = "2"
 trash = "5"
 zip = { version = "8", default-features = false, features = ["deflate"] }
