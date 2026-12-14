@@ -59,8 +59,8 @@
     // what points at this section, and clearing it on the way in meant it could
     // never be seen. The tag was already persisted as seen at mount.
     engineUpdateTag.set(null);
-    // An install still running owns the error slot from here on — the toast is
-    // the only thing that can report it once this panel is gone.
+    // An install still running owns the error slot from here on — the status
+    // bar's task line is the only thing that can report it once this panel is gone.
     if (!get(engineInstalling)) engineError.set(null);
   });
 

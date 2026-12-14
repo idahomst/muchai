@@ -55,7 +55,9 @@ badge telling you how it will do on *your* computer:
 
 Click **Download** on a row that says **✓ fits**. This takes a while — you are
 downloading gigabytes — but you do it once per model, not once per picture. You
-can close the dialog and the download keeps going.
+can close the dialog and the download keeps going: the bar along the bottom of
+the window shows its progress, with **Cancel**, and you can keep generating
+with a model you already have. Click that line to open the dialog again.
 
 A bigger model is not automatically a better picture. The small ones are fast,
 and fast means you can try ten ideas in the time a large model spends on one.

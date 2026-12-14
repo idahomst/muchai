@@ -1,7 +1,9 @@
 <script lang="ts">
   import { sysStats } from "../stores";
+  import TaskStatus from "./TaskStatus.svelte";
+  import type { TaskTarget } from "../taskStatus";
   const version = __APP_VERSION__;
-  let { onAbout }: { onAbout: () => void } = $props();
+  let { onAbout, onTask }: { onAbout: () => void; onTask: (target: TaskTarget) => void } = $props();
   const gb = (v: number) => (v / 1024).toFixed(1);
   const frac = (used: number, total: number) => (total > 0 ? used / total : 0);
   // Meter fill hue: green while there's headroom, amber as it fills, red when
@@ -15,10 +17,11 @@
 </script>
 
 <div class="monitor">
+  <TaskStatus onOpen={onTask} />
   {#if $sysStats}
     {#if $sysStats.gpu}
-      <span class="stat" title="GPU">
-        <span class="glyph" aria-hidden="true">🖥</span>{$sysStats.gpu.name}
+      <span class="stat gpu" title={$sysStats.gpu.name}>
+        <span class="glyph" aria-hidden="true">🖥</span><span class="gpuname">{$sysStats.gpu.name}</span>
       </span>
       <span class="stat" title={$sysStats.gpu.shared ? "Memory used (shared with the system)" : "VRAM used"}>
         <span class="lbl">VRAM</span>
@@ -57,10 +60,17 @@
 </div>
 
 <style>
-  .monitor { display:flex; align-items:center; gap:16px; font-size:11.5px; color:var(--text-muted);
+  .monitor { container-type:inline-size; display:flex; align-items:center; gap:14px; font-size:11.5px; color:var(--text-muted);
     padding:.4rem .8rem; border-top:1px solid var(--border); background:var(--bg);
     white-space:nowrap; overflow-x:auto; }
-  .stat { display:inline-flex; gap:7px; align-items:center; }
+  .stat { display:inline-flex; gap:7px; align-items:center; flex-shrink:0; }
+  /* The GPU name gives way first, so the task line and the meters keep their
+     size; on a narrow window only its icon stays (the tooltip has the name). */
+  .stat.gpu { flex-shrink:1; min-width:1.4em; }
+  .gpuname { overflow:hidden; text-overflow:ellipsis; }
+  @container (max-width: 1000px) { .gpuname { display:none; } }
+  /* The bar is its own container's child, so narrow the gaps from the parent. */
+  @media (max-width: 1000px) { .monitor { gap:11px; } }
   .glyph { color:var(--text-faint); }
   .lbl { color:var(--text-faint); font-weight:600; letter-spacing:.02em; }
   /* Inline usage meter: fills green→amber→red as the resource fills. */
@@ -75,7 +85,7 @@
   .num { display:inline-block; text-align:right; font-variant-numeric:tabular-nums; }
   .num.pct { min-width:3ch; }  /* fits "100" */
   .num.mem { min-width:5ch; }  /* fits "100.0" */
-  .ver { margin-left:auto; padding-left:1rem; color:var(--text-faint);
+  .ver { margin-left:auto; padding-left:.5rem; flex-shrink:0; color:var(--text-faint);
     font-family:var(--mono); font-size:11px; background:none; border:none; cursor:pointer; }
   .ver:hover { color:var(--link); }
 </style>

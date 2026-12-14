@@ -288,6 +288,16 @@ folders. Status bar showed `v1.8.0`; Preferences → Engine showed
 | Qwen-Image 2.1 Turbo Q4_K_M, two-picture edit, 1024x732, 8 steps, CFG 1, Euler, seed random | ~65 s (5 s polling) | right: pear from Picture 2 added to Picture 1; sidecar seed 2117538701, 2 reference images |
 | Agent endpoint switched on in Preferences | | `Listening on 127.0.0.1:27860` |
 
+### Laptop, AMD 8060S (2026-12-14, engine master-1204-682da3a): 1.8.1, reported by the user
+
+First run of this engine on the laptop. Reported by the user, not logged by a
+Claude session: no command line, timings or log lines.
+
+| Run | Result |
+| --- | --- |
+| 1.8.1, Z-Image Turbo, text-to-image | works ("works well") |
+| Generate while a model downloads | Generate was covered by the download toast; fixed on branch `download-status-bar` (status-bar task line) |
+
 ## Checklist for a new machine or release
 
 Use models that suit the machine; the release-specific items come from

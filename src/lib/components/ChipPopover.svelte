@@ -68,7 +68,7 @@
 </div>
 
 <style>
-  /* Same layer as PickerPopover: above toasts (40/41), below modals (50). */
+  /* Same layer as PickerPopover: below modals (50). */
   .cpop { position:fixed; z-index:45; box-sizing:border-box; min-width:220px; max-width:min(420px, calc(100vw - 32px));
     padding:12px; border-radius:var(--radius); background:var(--dialog-bg);
     border:1px solid var(--border-strong); color:var(--text); font-size:13px;

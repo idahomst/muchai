@@ -30,7 +30,7 @@
     // this dialog is closed mid-download. It also refreshes the model library —
     // wasted work for a LoRA, but a cheap directory scan, and not worth
     // branching the shared helper for.
-    const added = await runDownload(() => addUrlLora(url, urlName));
+    const added = await runDownload(() => addUrlLora(url, urlName), urlName.trim() || null, "lora");
     if (added === null) return;
     await refreshLoras();
     if (added.lora.family === "") {

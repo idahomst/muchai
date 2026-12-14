@@ -7,8 +7,6 @@
   import ModelEditor from "$lib/components/ModelEditor.svelte";
   import AddLoraDialog from "$lib/components/AddLoraDialog.svelte";
   import LoraEditor from "$lib/components/LoraEditor.svelte";
-  import DownloadStatus from "$lib/components/DownloadStatus.svelte";
-  import EngineInstallStatus from "$lib/components/EngineInstallStatus.svelte";
   import type { LibraryEntry, LoraInfo } from "$lib/types";
   import SettingsChips from "$lib/components/SettingsChips.svelte";
   import ImagePreview from "$lib/components/ImagePreview.svelte";
@@ -158,7 +156,8 @@
     {/if}
   </div>
 </main>
-<ResourceMonitor onAbout={() => (showAbout = true)} />
+<ResourceMonitor onAbout={() => (showAbout = true)}
+  onTask={(t) => { if (t === "engine") showPrefs = true; else if (t === "lora") showAddLora = true; else showNew = true; }} />
 
 {#if showWelcome}
   <WelcomeDialog onclose={dismissWelcome} />
@@ -197,18 +196,6 @@
   <LoraEditor lora={editingLora} onClose={() => (editingLora = null)} />
 {/if}
 
-<!-- Persistent download status when the New-model dialog is closed but a
-     download is still running (or just failed). While the dialog is open it
-     shows its own inline bar, so suppress the toast to avoid duplication. -->
-{#if !showNew && ($downloadBusy || $downloadError)}
-  <DownloadStatus />
-{/if}
-
-<!-- Same shape for the engine install: Preferences shows its own inline
-     progress, so the toast only stands in once that dialog is closed. -->
-{#if !showPrefs && ($engineInstalling || $engineError)}
-  <EngineInstallStatus />
-{/if}
 
 <style>
   .app { display:flex; flex-direction:column; height:calc(100vh - 34px); }

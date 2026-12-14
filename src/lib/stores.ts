@@ -110,13 +110,24 @@ export async function refreshLoras(): Promise<void> {
 export const downloadProgress = writable<DownloadProgress | null>(null);
 export const downloadBusy = writable(false);
 export const downloadError = writable<string | null>(null);
+/** What is downloading (or last failed), for the status-bar line: a name and
+ *  which dialog clicking the line opens. Kept after a failure so the line can
+ *  say what failed; replaced by the next download. */
+export const downloadLabel = writable<string | null>(null);
+export const downloadKind = writable<"model" | "lora" | null>(null);
 
 /** Run a model-download invoke as an app-level task: busy/progress/error live in
  *  stores so the UI survives the dialog closing mid-download. The `model:download:
  *  progress` event feeds `downloadProgress` (wired once at app mount). Resolves
  *  to what `fn` returned, or `null` if it failed — callers must test against
  *  `null`, not truthiness, since a task may legitimately resolve to nothing. */
-export async function runDownload<T>(fn: () => Promise<T>): Promise<T | null> {
+export async function runDownload<T>(
+  fn: () => Promise<T>,
+  label: string | null = null,
+  kind: "model" | "lora" = "model",
+): Promise<T | null> {
+  downloadLabel.set(label);
+  downloadKind.set(kind);
   downloadBusy.set(true);
   downloadError.set(null);
   downloadProgress.set(null);
@@ -153,11 +164,18 @@ export const catalogQueue = writable<string[]>([]);
 /** The catalog entry downloading now, so its row can show the progress bar. */
 export const activeCatalogId = writable<string | null>(null);
 
+/** Catalog names by id, remembered when the Add-model list loads, so a queued
+ *  entry that starts after the dialog closed still shows its name. */
+const catalogNames = new Map<string, string>();
+export function rememberCatalogNames(entries: { id: string; name: string }[]): void {
+  for (const e of entries) catalogNames.set(e.id, e.name);
+}
+
 /** Download one catalog entry as an app-level task. */
 export async function runCatalogDownload(id: string): Promise<LibraryEntry | null> {
   activeCatalogId.set(id);
   try {
-    return await runDownload(() => addCatalogModel(id));
+    return await runDownload(() => addCatalogModel(id), catalogNames.get(id) ?? null, "model");
   } finally {
     // The next queued entry may already have taken the slot.
     activeCatalogId.update((v) => (v === id ? null : v));

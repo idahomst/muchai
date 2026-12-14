@@ -83,7 +83,7 @@
 
   async function complete() {
     error = null;
-    const updated = await runDownload(() => completeModel(entry.id));
+    const updated = await runDownload(() => completeModel(entry.id), entry.name, "model");
     if (updated === null) { error = $downloadError ?? "Completing this model failed."; return; }
     incomplete = updated.incomplete;
     slots = slotsFrom(updated.model);

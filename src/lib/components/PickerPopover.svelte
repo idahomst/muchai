@@ -179,8 +179,7 @@
 </div>
 
 <style>
-  /* Above the download and engine toasts (40/41), below the modal backdrop
-     (50). A picker is always closed before a modal opens, so they never
+  /* Below the modal backdrop (50). A picker is always closed before a modal opens, so they never
      coexist — but if that ordering is ever broken, the modal still wins. */
   .pop { position:fixed; z-index:45; box-sizing:border-box;
     border-radius:var(--radius); overflow:hidden; background:var(--surface);

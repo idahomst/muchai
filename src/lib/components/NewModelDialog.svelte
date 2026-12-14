@@ -4,7 +4,7 @@
            diskSpace, checkCatalogSpace, listReclaimable, trashDir, deleteModelEntry, openFolder,
            planUrlAdd } from "../api";
   import { settings, library, runDownload, downloadBusy, downloadProgress, downloadError, refreshLibrary, engineInstalling,
-           catalogHighlightId, catalogQueue, activeCatalogId, runCatalogDownload, toggleQueuedCatalog } from "../stores";
+           catalogHighlightId, catalogQueue, activeCatalogId, runCatalogDownload, toggleQueuedCatalog, rememberCatalogNames } from "../stores";
   import { formatBytes, catalogTotalBytes } from "../modelFormat";
   import DownloadProgressBar from "./DownloadProgressBar.svelte";
   import { INSUFFICIENT_SPACE_PREFIX, ROLE_LABELS } from "../types";
@@ -22,7 +22,7 @@
   // once it is deleted.
   $effect(() => {
     void $library;
-    catalogEntries(vramTotalMb, ramTotalMb).then((c) => (catalog = c)).catch((e) => (catalogError = String(e)));
+    catalogEntries(vramTotalMb, ramTotalMb).then((c) => { rememberCatalogNames(c); catalog = c; }).catch((e) => (catalogError = String(e)));
   });
 
   // Free space where models land. Null = probe failed; we then show nothing
@@ -160,8 +160,8 @@
 
   // Downloads run at the app level (stores.runDownload) so busy/progress/error
   // survive this dialog closing mid-download.
-  async function run(fn: () => Promise<unknown>) {
-    await settle(await runDownload(fn));
+  async function run(fn: () => Promise<unknown>, label: string) {
+    await settle(await runDownload(fn, label.trim() || null, "model"));
   }
 
   // Close on success, unless a queued download has already started: the user
@@ -341,7 +341,7 @@
               </ul>
             </div>
           {/if}
-          <button class="btn btn-primary" disabled={$downloadBusy || $engineInstalling || !url.startsWith("https://")} onclick={() => run(() => addUrlModel(url, urlName))}>
+          <button class="btn btn-primary" disabled={$downloadBusy || $engineInstalling || !url.startsWith("https://")} onclick={() => run(() => addUrlModel(url, urlName), urlName)}>
             Download &amp; add
           </button>
           {#if $downloadBusy}<div class="progress"><DownloadProgressBar progress={$downloadProgress} /></div>{/if}
@@ -357,7 +357,7 @@
             <p class="microlabel">Name</p>
             <input class="dlg-input" bind:value={localName} placeholder="My model" />
           </div>
-          <button class="btn btn-primary" disabled={$downloadBusy || $engineInstalling || !localPath} onclick={() => run(() => addLocalModel(localPath, localName, null))}>
+          <button class="btn btn-primary" disabled={$downloadBusy || $engineInstalling || !localPath} onclick={() => run(() => addLocalModel(localPath, localName, null), localName)}>
             Add (reference in place)
           </button>
           {#if $downloadBusy}<div class="progress"><DownloadProgressBar progress={$downloadProgress} /></div>{/if}
