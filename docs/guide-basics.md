@@ -76,7 +76,8 @@ Subject, setting, lighting, style. Any of them you leave out, the model chooses
 for you.
 
 There is also a **Negative prompt**, for things you do *not* want — `blurry`,
-`text`, `extra fingers`. It opens from **▸ Negative prompt** under the prompt.
+`text`, `extra fingers`. It is the second tab above the prompt box,
+**Negative prompt**; a dot on the tab means it holds text.
 When **CFG** is 1, which is what the newer, faster models use, the negative
 prompt is simply ignored, so it is shown grayed out — leaving it empty is then
 the right answer rather than a missed opportunity.

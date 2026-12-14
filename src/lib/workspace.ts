@@ -15,6 +15,15 @@ export function negativeIgnored(cfg: number): boolean {
   return cfg <= 1;
 }
 
+/** Tooltip for the Negative prompt tab: whether text is waiting behind it (the
+ *  tab also shows a dot) and, at CFG 1, why it is grayed. */
+export function negativeTabTitle(text: string, cfg: number): string | undefined {
+  const set = text.trim() !== "";
+  if (negativeIgnored(cfg))
+    return set ? "Has text, but ignored at CFG 1 — raise CFG to use it" : "Ignored at CFG 1 — raise CFG to use it";
+  return set ? "Has text" : undefined;
+}
+
 export function sizeLabel(w: number, h: number): string {
   return `${w} × ${h}`;
 }

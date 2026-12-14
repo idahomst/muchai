@@ -1,31 +1,19 @@
 <script lang="ts">
-  import { request } from "../stores";
-  import { negativeIgnored } from "../workspace";
   import RefImagePanel from "./RefImagePanel.svelte";
   import PromptPanel from "./PromptPanel.svelte";
   import GenerateBar from "./GenerateBar.svelte";
 
-  // The writing area under the image: picture slot, prompt, the negative
-  // prompt toggle and Generate. The negative prompt is always available; at
-  // CFG 1 the engine ignores it, so it is shown grayed. Collapsing it never
-  // clears its text.
-  let negOpen = $state(false);
+  // The writing area under the image: picture slot, the Prompt / Negative
+  // prompt tabs, and under them the run's messages and Generate.
   let dragOver = $state(false);
-  const ignored = $derived(negativeIgnored($request.cfg_scale));
 </script>
 
 <section class="composer" class:over={dragOver} aria-label="Compose">
   <div class="row">
     <RefImagePanel ondragstate={(o) => (dragOver = o)} />
-    <div class="prompt"><PromptPanel {negOpen} /></div>
+    <div class="prompt"><PromptPanel /></div>
   </div>
   <div class="foot">
-    <button class="negtoggle" class:ignored type="button" aria-expanded={negOpen}
-      title={ignored ? "Ignored at CFG 1 — raise CFG to use it" : undefined}
-      onclick={() => (negOpen = !negOpen)}>
-      <span aria-hidden="true">{negOpen ? "▾" : "▸"}</span> Negative prompt
-      {#if !negOpen && $request.negative_prompt.trim()}<span class="set">· set</span>{/if}
-    </button>
     <div class="gen"><GenerateBar /></div>
   </div>
 </section>
@@ -47,10 +35,5 @@
   /* The foot shrinks too (down to the Generate row): its message area
      scrolls. Between them, the writing row and the foot share the squeeze. */
   .foot { flex:0 1 auto; min-height:44px; display:flex; align-items:stretch; gap:12px; min-width:0; }
-  .negtoggle { flex:0 0 auto; align-self:flex-end; height:36px; background:transparent; border:none; padding:0 2px;
-    color:var(--link); font:inherit; font-size:12.5px; cursor:pointer; white-space:nowrap; }
-  .negtoggle:hover { text-decoration:underline; }
-  .negtoggle.ignored { color:var(--text-faint); }
-  .set { color:var(--text-muted); }
   .gen { flex:1 1 auto; min-width:0; min-height:0; }
 </style>

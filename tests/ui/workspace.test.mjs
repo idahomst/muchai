@@ -1,13 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  negativeIgnored, sizeLabel, seedLabel, numLabel, sizeFromPicture, promptCap, SIZE_PRESETS, parseSeed,
+  negativeIgnored, negativeTabTitle, sizeLabel, seedLabel, numLabel, sizeFromPicture, promptCap, SIZE_PRESETS, parseSeed,
 } from "../../src/lib/workspace.ts";
 
 test("the negative prompt is ignored (shown grayed) at CFG 1 or below", () => {
   assert.equal(negativeIgnored(1), true);
   assert.equal(negativeIgnored(0.5), true);
   assert.equal(negativeIgnored(1.5), false);
+});
+test("the negative tab says why it is grayed and whether text is waiting in it", () => {
+  assert.equal(negativeTabTitle("", 6), undefined);
+  assert.equal(negativeTabTitle("blurry", 6), "Has text");
+  assert.equal(negativeTabTitle("", 1), "Ignored at CFG 1 — raise CFG to use it");
+  assert.equal(negativeTabTitle("  ", 1), "Ignored at CFG 1 — raise CFG to use it");
+  assert.equal(negativeTabTitle("blurry", 1), "Has text, but ignored at CFG 1 — raise CFG to use it");
 });
 test("labels", () => {
   assert.equal(sizeLabel(1024, 732), "1024 × 732");

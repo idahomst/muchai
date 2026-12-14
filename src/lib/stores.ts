@@ -107,6 +107,10 @@ export async function refreshLoras(): Promise<void> {
 // App-level model-download state. Held here (not in NewModelDialog) so progress
 // keeps showing in the main UI even after the user closes the dialog — the
 // download runs in the backend regardless of dialog lifetime.
+/** Which tab of the writing area is showing. Not saved: each launch starts on
+ *  the prompt. A store so "Edit this image" can switch back before focusing. */
+export const promptTab = writable<"prompt" | "negative">("prompt");
+
 export const downloadProgress = writable<DownloadProgress | null>(null);
 export const downloadBusy = writable(false);
 export const downloadError = writable<string | null>(null);
