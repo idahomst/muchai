@@ -24,7 +24,10 @@
      the writing row that gives way (scrolling inside itself) — never the foot,
      so Generate and any error stay on screen. PromptPanel's cap normally makes
      this unnecessary. */
-  .composer { flex:0 1 auto; min-height:0; display:flex; flex-direction:column; gap:8px; padding:10px 12px;
+  /* The tab row's height, shared with PromptPanel (which draws it) and
+     RefImagePanel (which drops the picture slots by it), so the slots' top edge
+     lines up with the text box, not with the tabs. */
+  .composer { --tabs-row:22px; --tabs-gap:5px; flex:0 1 auto; min-height:0; display:flex; flex-direction:column; gap:8px; padding:10px 12px;
     background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); }
   .composer.over { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
   /* 3px of padding (cancelled by the margin) keeps the textarea's focus ring

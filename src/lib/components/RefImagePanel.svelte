@@ -232,7 +232,8 @@
 {/if}
 
 <style>
-  .pics { flex:0 0 auto; display:flex; flex-direction:column; gap:6px; max-width:236px; }
+  /* Starts level with the prompt box, below the composer's tab row. */
+  .pics { margin-top:calc(var(--tabs-row, 0px) + var(--tabs-gap, 0px)); flex:0 0 auto; display:flex; flex-direction:column; gap:6px; max-width:236px; }
   .slots { display:flex; flex-wrap:wrap; gap:8px; }
   .slot { width:72px; height:72px; position:relative; padding:0; cursor:pointer; overflow:hidden;
     border-radius:var(--radius-sm); font:inherit; color:var(--text-muted); background:var(--card); }

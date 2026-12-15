@@ -130,7 +130,10 @@
      because at CFG 1 the engine does not use it. */
   textarea.ignored { color:var(--text-faint); background:var(--bg); }
   .note { margin-left:8px; font-size:11px; color:var(--text-faint); }
-  .tabs { display:flex; align-items:center; gap:4px; margin-bottom:5px; }
+  /* Height fixed by the composer's --tabs-row: the picture slots beside the
+     box are dropped by the same amount, so the two top edges line up. */
+  .tabs { display:flex; align-items:center; gap:4px; box-sizing:border-box;
+    height:var(--tabs-row, 22px); margin-bottom:var(--tabs-gap, 5px); }
   .tablist { display:flex; gap:14px; margin-right:4px; }
   .tab { font:inherit; font-size:11px; letter-spacing:.03em; text-transform:uppercase; font-weight:600;
     color:var(--text-muted); background:none; border:none; cursor:pointer;
