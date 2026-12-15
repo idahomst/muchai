@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addPictures, removePicture, movePicture, replacePicture, replaceFile, withBase, baseChanged, MAX_PICTURES,
+  HISTORY_DRAG_TYPE, draggedHistoryPath, isHistoryDrag,
 } from "../../src/lib/pictures.ts";
 
 test("the limit is 3 pictures", () => assert.equal(MAX_PICTURES, 3));
@@ -43,4 +44,16 @@ test("replace targets the file, not a slot that moved while the dialog was open"
   assert.deepEqual(replaceFile(["a", "c"], "b", "x"), ["a", "c"]);
   // A file already attached elsewhere is still refused.
   assert.deepEqual(replaceFile(["a", "b"], "b", "a"), ["a", "b"]);
+});
+
+test("a drag from the history column carries the image's path; other drags carry none", () => {
+  const dt = (data) => ({ types: Object.keys(data), getData: (t) => data[t] ?? "" });
+  assert.equal(HISTORY_DRAG_TYPE, "application/x-muchai-history");
+  assert.equal(draggedHistoryPath(dt({ [HISTORY_DRAG_TYPE]: "/g/1.png" })), "/g/1.png");
+  assert.equal(draggedHistoryPath(dt({ "text/uri-list": "file:///x.png" })), null);
+  assert.equal(draggedHistoryPath(dt({ [HISTORY_DRAG_TYPE]: "" })), null);
+  assert.equal(draggedHistoryPath(null), null);
+  assert.equal(isHistoryDrag(dt({ [HISTORY_DRAG_TYPE]: "" })), true); // getData is empty during dragover
+  assert.equal(isHistoryDrag(dt({ Files: "" })), false);
+  assert.equal(isHistoryDrag(null), false);
 });

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { get } from "svelte/store";
+  import { tick } from "svelte";
   import { currentImage, currentItem, history, livePreview, library, selectedModelId,
            editFamilies, request, catalogHighlightId, revealModelPicker,
-           pendingRun, viewingLive, refSuggestedSize, settings, toggleParamsExpanded } from "../stores";
+           pendingRun, viewingLive, refSuggestedSize, settings, toggleParamsExpanded, promptTab } from "../stores";
   import { deleteImage, listHistory, imageSrc, openFolder, pickRefImage } from "../api";
   import ParamsPanel from "./ParamsPanel.svelte";
   import { withBase } from "../pictures";
@@ -133,6 +134,9 @@
         height: info.suggested_height,
       }));
       refSuggestedSize.set({ path: info.path, width: info.suggested_width, height: info.suggested_height });
+      // The instruction is on the Prompt tab; the negative one may be showing.
+      promptTab.set("prompt");
+      await tick();
       document.getElementById("prompt")?.focus();
     } catch (e) {
       error = String(e);
