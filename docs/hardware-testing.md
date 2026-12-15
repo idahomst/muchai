@@ -44,10 +44,15 @@ Record: exit code, the `auto-fit` lines, the `ggml_vulkan` device line, time
 for sampling, and whether the image looks right. For a crash, add the top of
 `coredumpctl gdb <pid> -A "-batch -ex bt"`.
 
-## Current release: 1.8.1
+## Current release: 1.9.0
 
 What this release changes, and so what the checklist's "release-specific"
 items mean right now:
+
+- 1.9.0: download and engine-install progress moved from a floating box over
+  Generate into the status bar (with Cancel); Prompt and Negative prompt are
+  two tabs above one box; a history picture can be dragged onto the picture
+  slots to edit it.
 
 - 1.8.1: the Add-a-model catalog marks installed models and never fetches
   one twice (adding one again used to download over it, and a cancel then
