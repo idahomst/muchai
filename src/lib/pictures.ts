@@ -67,3 +67,21 @@ export function withBase(list: string[], path: string, max = MAX_PICTURES): stri
 export function baseChanged(before: string[], after: string[]): boolean {
   return after.length > 0 && after[0] !== before[0];
 }
+
+/** A history thumbnail dragged onto the picture slots carries its image path
+ *  under this type. A private type, so a drag from anywhere else (text, a
+ *  file from the file manager) is never mistaken for one. */
+export const HISTORY_DRAG_TYPE = "application/x-muchai-history";
+
+type DragData = { types: readonly string[]; getData(type: string): string } | null;
+
+/** During dragover only the types are readable, not the data. */
+export function isHistoryDrag(dt: DragData): boolean {
+  return !!dt && dt.types.includes(HISTORY_DRAG_TYPE);
+}
+
+/** The dragged image's path on drop, or null for any other drag. */
+export function draggedHistoryPath(dt: DragData): string | null {
+  if (!isHistoryDrag(dt)) return null;
+  return dt!.getData(HISTORY_DRAG_TYPE) || null;
+}

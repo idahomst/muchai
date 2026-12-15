@@ -2,6 +2,7 @@
   import { history, currentImage, currentItem, pendingRun, livePreview, viewingLive, runOrigin } from "../stores";
   import { imageSrc } from "../api";
   import type { GalleryItem } from "../types";
+  import { HISTORY_DRAG_TYPE } from "../pictures";
 
   type Group = { batchId: string; items: GalleryItem[] };
 
@@ -40,6 +41,14 @@
     // tile; this only stops it claiming the image area.
     viewingLive.set(false);
   }
+
+  // A thumbnail can be dragged onto the composer's picture slots, which attach
+  // it like a picked file. The thumbnail itself is the drag image.
+  function dragStart(e: DragEvent, path: string) {
+    if (!e.dataTransfer) return;
+    e.dataTransfer.setData(HISTORY_DRAG_TYPE, path);
+    e.dataTransfer.effectAllowed = "copy";
+  }
 </script>
 
 <div class="strip" bind:this={strip}>
@@ -64,8 +73,9 @@
       <div class="batch">
         {#each g.items as item (item.id)}
           <button class="thumb" class:selected={!$viewingLive && item.id === $currentItem?.id}
+                  draggable="true" on:dragstart={(e) => dragStart(e, item.image_path)}
                   on:click={() => open(item)} title={item.request.prompt}>
-            <img src={imageSrc(item.image_path)} alt={item.request.prompt} />
+            <img src={imageSrc(item.image_path)} alt={item.request.prompt} draggable="false" />
             <span class="idx">{item.batch_index + 1}</span>
           </button>
         {/each}
@@ -73,8 +83,9 @@
     {:else}
       {@const item = g.items[0]}
       <button class="thumb" class:selected={!$viewingLive && item.id === $currentItem?.id}
+              draggable="true" on:dragstart={(e) => dragStart(e, item.image_path)}
               on:click={() => open(item)} title={item.request.prompt}>
-        <img src={imageSrc(item.image_path)} alt={item.request.prompt} />
+        <img src={imageSrc(item.image_path)} alt={item.request.prompt} draggable="false" />
       </button>
     {/if}
   {:else}

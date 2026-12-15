@@ -7,6 +7,7 @@
   import { HELP } from "../helpText";
   import {
     MAX_PICTURES, addPictures, removePicture, movePicture, replaceFile, baseChanged,
+    isHistoryDrag, draggedHistoryPath,
   } from "../pictures";
   import ChipPopover from "./ChipPopover.svelte";
 
@@ -172,10 +173,41 @@
   });
 
   $effect(() => { ondragstate?.(dragOver); });
+
+  // A thumbnail dragged in from the history column (an in-page drag, unlike
+  // the file-manager drop above). Counted, because entering a child slot
+  // fires a leave on the row before the enter on the slot.
+  let historyDepth = 0;
+  function historyEnter(e: DragEvent) {
+    if (!isHistoryDrag(e.dataTransfer)) return;
+    e.preventDefault();
+    historyDepth++;
+    dragOver = true;
+  }
+  function historyOver(e: DragEvent) {
+    if (!isHistoryDrag(e.dataTransfer)) return;
+    e.preventDefault(); // allows the drop
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+  }
+  function historyLeave(e: DragEvent) {
+    if (!isHistoryDrag(e.dataTransfer)) return;
+    historyDepth = Math.max(0, historyDepth - 1);
+    if (historyDepth === 0) dragOver = false;
+  }
+  function historyDrop(e: DragEvent) {
+    const path = draggedHistoryPath(e.dataTransfer);
+    historyDepth = 0;
+    dragOver = false;
+    if (!path) return;
+    e.preventDefault();
+    if (busy) return;
+    void add([path]);
+  }
 </script>
 
 {#if canEdit}
-  <div class="pics">
+  <div class="pics" role="group" aria-label="Pictures to edit"
+    ondragenter={historyEnter} ondragover={historyOver} ondragleave={historyLeave} ondrop={historyDrop}>
     <div class="slots">
       {#each refs as p, i (p)}
         <button class="slot pic" type="button" bind:this={anchors[i]}
@@ -191,7 +223,7 @@
       {#if refs.length < MAX_PICTURES}
         <button class="slot add" class:over={dragOver} type="button" onclick={choose} disabled={busy}
           title={refs.length === 0
-            ? "Add a picture to edit (or drop one on the window)"
+            ? "Add a picture to edit (or drop one here, from your files or the history column)"
             : `Add another picture — refer to it as Picture ${refs.length + 1}`}
           aria-label={refs.length === 0 ? "Add a picture to edit" : "Add another picture"}>
           <span class="plus" aria-hidden="true">＋</span>

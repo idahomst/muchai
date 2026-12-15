@@ -114,7 +114,8 @@ usual; they only edit when you give them a photo.
 
 Once such a model is selected, a **＋ Picture** slot appears to the left of the
 prompt. Drop your photo anywhere on the window, or click the slot to choose a
-file. Click the picture afterwards to replace or remove it. The **Prompt** box
+file. To edit a picture you made earlier, drag it from the history column on
+the right onto the slot. Click the picture afterwards to replace or remove it. The **Prompt** box
 becomes **Instruction**, and this is where nearly everyone goes wrong the first
 time:
 
